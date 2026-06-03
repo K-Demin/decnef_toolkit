@@ -63,6 +63,52 @@ class EventSchedule:
         return window.event_type if window is not None else None
 
 
+def build_trial_event_schedule(
+    *,
+    n_trials: int,
+    iti_trs: int,
+    cue_trs: int,
+    scans_trs: int,
+    delay_trs: int,
+    feedback_trs: int,
+    baseline_trs: int = 0,
+    skip_first_trs: int = 0,
+    start_volume: int = 1,
+) -> EventSchedule:
+    windows: list[EventWindow] = []
+    current = int(start_volume)
+    current = _append_stage(windows, current, skip_first_trs, "skip", None)
+    current = _append_stage(windows, current, baseline_trs, "baseline", None)
+    for trial in range(1, int(n_trials) + 1):
+        trial_label = str(trial)
+        current = _append_stage(windows, current, iti_trs, "iti", trial_label)
+        current = _append_stage(windows, current, cue_trs, "cue", trial_label)
+        current = _append_stage(windows, current, scans_trs, "scans", trial_label)
+        current = _append_stage(windows, current, delay_trs, "delay", trial_label)
+        current = _append_stage(windows, current, feedback_trs, "feedback", trial_label)
+    return EventSchedule(tuple(windows))
+
+
+def write_event_schedule_csv(path: Path, schedule: EventSchedule) -> None:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(
+            f,
+            fieldnames=["start_volume", "end_volume", "event_type", "trial"],
+        )
+        writer.writeheader()
+        for window in schedule.windows:
+            writer.writerow(
+                {
+                    "start_volume": window.start_volume,
+                    "end_volume": window.end_volume,
+                    "event_type": window.event_type,
+                    "trial": window.trial or "",
+                }
+            )
+
+
 def _window_from_mapping(row: dict[str, Any]) -> EventWindow:
     event_type = _first_nonempty(row, "event_type", "stage", "label", "condition")
     if event_type is None:
@@ -89,3 +135,18 @@ def _first_nonempty(row: dict[str, Any], *names: str) -> Any | None:
 
 def _optional_str(value: Any | None) -> str | None:
     return None if value in (None, "") else str(value)
+
+
+def _append_stage(
+    windows: list[EventWindow],
+    start_volume: int,
+    duration: int,
+    event_type: str,
+    trial: str | None,
+) -> int:
+    duration = max(0, int(duration))
+    if duration <= 0:
+        return start_volume
+    end_volume = start_volume + duration - 1
+    windows.append(EventWindow(event_type, start_volume, end_volume, trial))
+    return end_volume + 1

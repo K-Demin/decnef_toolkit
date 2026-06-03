@@ -1,5 +1,10 @@
 from .fieldmap import apply_fieldmap_file, resolve_ants_unwarp_inputs, resolve_pyhysco_fieldmap
-from .events import EventSchedule, EventWindow
+from .events import (
+    EventSchedule,
+    EventWindow,
+    build_trial_event_schedule,
+    write_event_schedule_csv,
+)
 from .feedback import (
     CompositeFeedbackPublisher,
     JsonlFeedbackPublisher,
@@ -51,6 +56,7 @@ __all__ = [
     "apply_fieldmap_file",
     "apply_analysis_transform",
     "aggregate_trial_scores",
+    "build_trial_event_schedule",
     "build_realtime_plan",
     "compute_dvars",
     "create_motion_corrector",
@@ -64,5 +70,6 @@ __all__ = [
     "resolve_pyhysco_fieldmap",
     "robust_z",
     "run_realtime",
+    "write_event_schedule_csv",
     "write_trial_scores",
 ]

@@ -33,6 +33,7 @@ decnef process-volume --config my_experiment/decnef_config.yml --run 001 --input
 decnef process-existing --config my_experiment/decnef_config.yml --run 1 --reference-scores func/ref/scores.csv --feedback-latest-json feedback/latest.json
 decnef watch --config my_experiment/decnef_config.yml --run 1 --feedback-jsonl feedback/events.jsonl
 decnef rt --config my_experiment/decnef_config.yml --run 1 --mode watch
+decnef make-event-schedule --output events.csv --n-trials 20 --baseline-trs 10 --iti-trs 2 --cue-trs 1 --scans-trs 5 --delay-trs 1 --feedback-trs 3
 decnef trial-scores --scores func/1/scores.csv --event-schedule events.csv --output func/1/trial_scores.csv
 ```
 
@@ -118,6 +119,10 @@ start_volume,end_volume,event_type,trial
 19,21,feedback,1
 ```
 
+`make-event-schedule` generates that CSV for the common NF timing pattern:
+optional skipped TRs, optional baseline, then repeated ITI/cue/scans/delay/
+feedback windows.
+
 After a run, `trial-scores` can average the selected event windows per trial.
 By default it averages `event_type=scans` rows and uses only `reg_ready=1`
 scores when that column exists. Add `--reference-scores` to write trial z-scores
@@ -141,4 +146,4 @@ External neuroimaging tools still need to be installed or loaded separately:
 1. Add socket/queue feedback adapters where behavior scripts need them.
 2. Replace remaining script globals with config values.
 3. Broaden tests around real NIfTI fixtures and external-tool dry runs.
-4. Add built-in schedule generation from common NF timing parameters.
+4. Add packaged examples/templates for common experiment types.

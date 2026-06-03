@@ -15,12 +15,14 @@ from decnef.realtime import (
     RealtimeVolumeResult,
     EventSchedule,
     aggregate_trial_scores,
+    build_trial_event_schedule,
     discover_existing_dicoms,
     feedback_payload,
     framewise_displacement,
     load_reference_score_stats,
     realtime_run_paths,
     robust_z,
+    write_event_schedule_csv,
     write_trial_scores,
 )
 
@@ -200,6 +202,27 @@ def test_event_schedule_reads_csv_and_json(tmp_path: Path) -> None:
     assert json_schedule.event_type_for_volume(20) == "feedback"
 
 
+def test_build_trial_event_schedule_writes_expected_windows(tmp_path: Path) -> None:
+    schedule = build_trial_event_schedule(
+        n_trials=2,
+        skip_first_trs=1,
+        baseline_trs=2,
+        iti_trs=1,
+        cue_trs=1,
+        scans_trs=2,
+        delay_trs=1,
+        feedback_trs=1,
+    )
+    out = tmp_path / "generated_events.csv"
+    write_event_schedule_csv(out, schedule)
+    reloaded = EventSchedule.from_path(out)
+
+    assert reloaded.event_type_for_volume(1) == "skip"
+    assert reloaded.event_type_for_volume(3) == "baseline"
+    assert reloaded.event_type_for_volume(6) == "scans"
+    assert reloaded.event_for_volume(13).trial == "2"
+
+
 def test_trial_score_aggregation_uses_scans_windows_and_reg_ready(tmp_path: Path) -> None:
     scores = tmp_path / "scores.csv"
     scores.write_text(
@@ -315,6 +338,28 @@ def test_trial_scores_parser() -> None:
 
     assert args.scores == Path("func/1/scores.csv")
     assert args.event_type == ["scans", "feedback"]
+
+
+def test_make_event_schedule_parser() -> None:
+    args = build_parser().parse_args(
+        [
+            "make-event-schedule",
+            "--output",
+            "events.csv",
+            "--n-trials",
+            "20",
+            "--baseline-trs",
+            "10",
+            "--scans-trs",
+            "5",
+            "--feedback-trs",
+            "3",
+        ]
+    )
+
+    assert args.output == Path("events.csv")
+    assert args.n_trials == 20
+    assert args.scans_trs == 5
 
 
 def _write_events(tmp_path: Path) -> Path:

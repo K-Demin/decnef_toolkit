@@ -25,10 +25,12 @@ from decnef.realtime import (
     EventSchedule,
     aggregate_trial_scores,
     apply_fieldmap_file,
+    build_trial_event_schedule,
     load_reference_score_stats,
     motion_correct_volume_to_reference,
     realtime_run_paths,
     run_realtime,
+    write_event_schedule_csv,
     write_trial_scores,
 )
 
@@ -404,6 +406,27 @@ def cmd_trial_scores(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_make_event_schedule(args: argparse.Namespace) -> int:
+    if args.n_trials < 1:
+        raise ConfigError("--n-trials must be 1 or greater")
+    if args.iti_trs + args.cue_trs + args.scans_trs + args.delay_trs + args.feedback_trs <= 0:
+        raise ConfigError("At least one per-trial duration must be greater than zero")
+    schedule = build_trial_event_schedule(
+        n_trials=args.n_trials,
+        baseline_trs=args.baseline_trs,
+        iti_trs=args.iti_trs,
+        cue_trs=args.cue_trs,
+        scans_trs=args.scans_trs,
+        delay_trs=args.delay_trs,
+        feedback_trs=args.feedback_trs,
+        skip_first_trs=args.skip_first_trs,
+        start_volume=args.start_volume,
+    )
+    write_event_schedule_csv(args.output, schedule)
+    print(f"Wrote {len(schedule.windows)} event windows to {args.output}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="decnef", description="DecNef realtime fMRI toolkit")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -628,6 +651,22 @@ def build_parser() -> argparse.ArgumentParser:
         help="Use score rows even when reg_ready is false or missing.",
     )
     trial_p.set_defaults(func=cmd_trial_scores)
+
+    schedule_p = sub.add_parser(
+        "make-event-schedule",
+        help="Create an NF-style event schedule CSV from timing parameters.",
+    )
+    schedule_p.add_argument("--output", required=True, type=Path)
+    schedule_p.add_argument("--n-trials", required=True, type=int)
+    schedule_p.add_argument("--baseline-trs", type=int, default=0)
+    schedule_p.add_argument("--iti-trs", type=int, default=0)
+    schedule_p.add_argument("--cue-trs", type=int, default=0)
+    schedule_p.add_argument("--scans-trs", type=int, default=0)
+    schedule_p.add_argument("--delay-trs", type=int, default=0)
+    schedule_p.add_argument("--feedback-trs", type=int, default=0)
+    schedule_p.add_argument("--skip-first-trs", type=int, default=0)
+    schedule_p.add_argument("--start-volume", type=int, default=1)
+    schedule_p.set_defaults(func=cmd_make_event_schedule)
 
     return parser
 
