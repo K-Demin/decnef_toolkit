@@ -14,6 +14,7 @@ from decnef.io import (
 from decnef.pipeline_steps import format_steps
 from decnef.preproc import prepare_pyhysco_fieldmap, run_preproc
 from decnef.templates import get_template, list_templates, render_template_config
+from decnef.workflows import build_workflow_commands, format_workflow_commands
 from decnef.realtime import (
     CompositeFeedbackPublisher,
     JsonlFeedbackPublisher,
@@ -90,6 +91,21 @@ def cmd_templates(args: argparse.Namespace) -> int:
         print(f"- {template.name}: {template.summary} schedule={schedule}")
         for note in template.notes:
             print(f"  {note}")
+    return 0
+
+
+def cmd_workflow(args: argparse.Namespace) -> int:
+    try:
+        commands = build_workflow_commands(
+            template_name=args.template,
+            config_path=args.config,
+            run=args.run,
+            event_schedule=args.event_schedule,
+            feedback_dir=args.feedback_dir,
+        )
+    except ValueError as exc:
+        raise ConfigError(str(exc)) from exc
+    print(format_workflow_commands(commands))
     return 0
 
 
@@ -489,6 +505,14 @@ def build_parser() -> argparse.ArgumentParser:
     templates_p = sub.add_parser("templates", help="List or print experiment templates.")
     templates_p.add_argument("--name", default=None, help="Print config for one template.")
     templates_p.set_defaults(func=cmd_templates)
+
+    workflow_p = sub.add_parser("workflow", help="Print command workflow for a template.")
+    workflow_p.add_argument("--template", default="basic")
+    workflow_p.add_argument("--config", type=Path, default=Path("decnef_config.yml"))
+    workflow_p.add_argument("--run", default="1")
+    workflow_p.add_argument("--event-schedule", type=Path, default=None)
+    workflow_p.add_argument("--feedback-dir", type=Path, default=Path("feedback"))
+    workflow_p.set_defaults(func=cmd_workflow)
 
     env_p = sub.add_parser("check-env", help="Check Python packages and external tools.")
     env_p.add_argument(

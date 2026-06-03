@@ -26,6 +26,7 @@ from decnef.realtime import (
     write_trial_scores,
 )
 from decnef.templates import get_template, render_template_config
+from decnef.workflows import build_workflow_commands, format_workflow_commands
 
 
 def _cfg():
@@ -396,6 +397,43 @@ def test_templates_parser_and_init_template_with_schedule(tmp_path: Path) -> Non
     assert (tmp_path / "events.csv").exists()
     assert "event_schedule: events.csv" in (tmp_path / "decnef_config.yml").read_text()
     assert EventSchedule.from_path(tmp_path / "events.csv").event_type_for_volume(11) == "iti"
+
+
+def test_workflow_commands_include_template_specific_steps() -> None:
+    nf_commands = build_workflow_commands(
+        template_name="nf-basic",
+        config_path=Path("decnef_config.yml"),
+        run="4",
+    )
+    resting_commands = build_workflow_commands(
+        template_name="resting-state",
+        config_path=Path("decnef_config.yml"),
+        run="5",
+    )
+    nf_text = format_workflow_commands(nf_commands)
+    resting_text = format_workflow_commands(resting_commands)
+
+    assert "decnef rt --config decnef_config.yml --run 4 --mode watch" in nf_text
+    assert "--event-schedule events.csv" in nf_text
+    assert "trial-scores" in nf_text
+    assert "trial-scores" not in resting_text
+
+
+def test_workflow_parser() -> None:
+    args = build_parser().parse_args(
+        [
+            "workflow",
+            "--template",
+            "nf-basic",
+            "--config",
+            "my_experiment/decnef_config.yml",
+            "--run",
+            "9",
+        ]
+    )
+
+    assert args.template == "nf-basic"
+    assert args.run == "9"
 
 
 def _write_events(tmp_path: Path) -> Path:

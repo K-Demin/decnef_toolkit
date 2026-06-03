@@ -22,6 +22,7 @@ conda env create -f environment_rt.yml
 conda activate decnef-rt
 decnef templates
 decnef init my_experiment --template nf-basic --with-schedule
+decnef workflow --template nf-basic --config my_experiment/decnef_config.yml --run 1
 decnef check-env
 decnef check-data --config my_experiment/decnef_config.yml
 decnef inspect --config my_experiment/decnef_config.yml
@@ -127,6 +128,10 @@ feedback windows.
 `init --template nf-basic --with-schedule` creates both `decnef_config.yml` and
 an initial `events.csv`. `basic` is the generic no-schedule template, and
 `resting-state` is a lighter EPI-space template for reference/QC runs.
+
+`workflow --template ...` prints the recommended command sequence for that
+template, including fieldmap prep, realtime watching, feedback output, and trial
+score aggregation when the template has trial timing.
 
 After a run, `trial-scores` can average the selected event windows per trial.
 By default it averages `event_type=scans` rows and uses only `reg_ready=1`
