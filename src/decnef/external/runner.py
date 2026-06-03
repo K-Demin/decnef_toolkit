@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import shlex
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,6 +21,10 @@ def merged_env(extra: Mapping[str, str] | None = None) -> dict[str, str]:
     if extra:
         env.update({str(k): str(v) for k, v in extra.items()})
     return env
+
+
+def render_command(command: Sequence[str]) -> str:
+    return " ".join(shlex.quote(str(part)) for part in command)
 
 
 def run_command(
@@ -42,7 +47,7 @@ def run_command(
         check=False,
     )
     if proc.returncode != 0:
-        rendered = " ".join(cmd)
+        rendered = render_command(cmd)
         raise RuntimeError(
             f"Command failed ({proc.returncode}): {rendered}\n"
             f"stdout:\n{proc.stdout}\n"

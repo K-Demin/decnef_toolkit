@@ -1,7 +1,8 @@
 # Quickstart
 
 The intended first pass is dry-run only. It should tell you what will happen
-without touching scanner data or running external neuroimaging tools.
+without touching scanner data or running external neuroimaging tools. Package
+tests also assert that dry-run command wrappers do not execute missing binaries.
 
 ## 1. Create Or Copy A Config
 
