@@ -224,45 +224,6 @@ def load_config(path: Path) -> DecnefConfig:
 
 
 def template_config_text() -> str:
-    return """subject: sub-001
-session: day-01
+    from decnef.templates import render_template_config
 
-paths:
-  data_root: /data/decnef/raw
-  incoming_root: /scanner/incoming
-  output_root: /data/decnef/derivatives
-  decoder: /data/decnef/decoders/target_mvp.nii
-  t1: anat/T1.nii.gz
-  ap: fmap/AP.nii.gz
-  pa: fmap/PA.nii.gz
-  pyhysco_src: /opt/PyHySCO-main/src
-
-scanner:
-  tr: 1.0
-  epi_phase_encoding: PA
-
-preproc:
-  fieldmap_method: pyhysco
-  motion_reference: first_run_mean
-  analysis_space: t1
-  use_mni: false
-
-realtime:
-  skip_first_trs: 0
-  use_preloaded_pyhysco: true
-  save_intermediate_unwarped: true
-  event_schedule:
-  pipeline_engine: parallel_ordered
-  voxel_norm_ref_volumes: 1
-  enable_motion_regression: false
-  enable_fd_censor: false
-  fd_threshold: 0.3
-  enable_dvars_censor: false
-  dvars_threshold: 3.0
-  dvars_warmup: 20
-
-decoder:
-  kind: dot_product
-  mask:
-  roi_txt:
-"""
+    return render_template_config("basic")

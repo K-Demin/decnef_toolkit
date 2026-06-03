@@ -20,7 +20,8 @@ version gives us:
 ```bash
 conda env create -f environment_rt.yml
 conda activate decnef-rt
-decnef init my_experiment
+decnef templates
+decnef init my_experiment --template nf-basic --with-schedule
 decnef check-env
 decnef check-data --config my_experiment/decnef_config.yml
 decnef inspect --config my_experiment/decnef_config.yml
@@ -123,6 +124,10 @@ start_volume,end_volume,event_type,trial
 optional skipped TRs, optional baseline, then repeated ITI/cue/scans/delay/
 feedback windows.
 
+`init --template nf-basic --with-schedule` creates both `decnef_config.yml` and
+an initial `events.csv`. `basic` is the generic no-schedule template, and
+`resting-state` is a lighter EPI-space template for reference/QC runs.
+
 After a run, `trial-scores` can average the selected event windows per trial.
 By default it averages `event_type=scans` rows and uses only `reg_ready=1`
 scores when that column exists. Add `--reference-scores` to write trial z-scores
@@ -146,4 +151,4 @@ External neuroimaging tools still need to be installed or loaded separately:
 1. Add socket/queue feedback adapters where behavior scripts need them.
 2. Replace remaining script globals with config values.
 3. Broaden tests around real NIfTI fixtures and external-tool dry runs.
-4. Add packaged examples/templates for common experiment types.
+4. Add end-to-end dry-run examples for common experiment types.

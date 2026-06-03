@@ -25,6 +25,7 @@ from decnef.realtime import (
     write_event_schedule_csv,
     write_trial_scores,
 )
+from decnef.templates import get_template, render_template_config
 
 
 def _cfg():
@@ -360,6 +361,41 @@ def test_make_event_schedule_parser() -> None:
     assert args.output == Path("events.csv")
     assert args.n_trials == 20
     assert args.scans_trs == 5
+
+
+def test_experiment_templates_render_expected_config() -> None:
+    basic = render_template_config("basic")
+    nf = render_template_config("nf-basic")
+    resting = render_template_config("resting-state")
+
+    assert "event_schedule: events.csv" in nf
+    assert "enable_motion_regression: true" in nf
+    assert "analysis_space: epi" in resting
+    assert "enable_motion_regression: false" in basic
+    assert get_template("nf-basic").schedule_defaults is not None
+
+
+def test_templates_parser_and_init_template_with_schedule(tmp_path: Path) -> None:
+    parser = build_parser()
+    list_args = parser.parse_args(["templates"])
+    show_args = parser.parse_args(["templates", "--name", "nf-basic"])
+    init_args = parser.parse_args(
+        [
+            "init",
+            str(tmp_path),
+            "--template",
+            "nf-basic",
+            "--with-schedule",
+        ]
+    )
+
+    assert list_args.cmd == "templates"
+    assert show_args.name == "nf-basic"
+    assert init_args.func(init_args) == 0
+    assert (tmp_path / "decnef_config.yml").exists()
+    assert (tmp_path / "events.csv").exists()
+    assert "event_schedule: events.csv" in (tmp_path / "decnef_config.yml").read_text()
+    assert EventSchedule.from_path(tmp_path / "events.csv").event_type_for_volume(11) == "iti"
 
 
 def _write_events(tmp_path: Path) -> Path:

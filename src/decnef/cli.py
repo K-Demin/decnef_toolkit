@@ -13,6 +13,7 @@ from decnef.io import (
 )
 from decnef.pipeline_steps import format_steps
 from decnef.preproc import prepare_pyhysco_fieldmap, run_preproc
+from decnef.templates import get_template, list_templates, render_template_config
 from decnef.realtime import (
     CompositeFeedbackPublisher,
     JsonlFeedbackPublisher,
@@ -48,13 +49,47 @@ def _require_config_path(value: Path | None, name: str) -> Path:
 def cmd_init(args: argparse.Namespace) -> int:
     target = Path(args.path)
     target.mkdir(parents=True, exist_ok=True)
+    try:
+        template = get_template(args.template)
+    except ValueError as exc:
+        raise ConfigError(str(exc)) from exc
     config_path = target / "decnef_config.yml"
     if config_path.exists() and not args.force:
         print(f"Config already exists: {config_path}")
         print("Use --force to overwrite.")
         return 1
-    config_path.write_text(template_config_text(), encoding="utf-8")
-    print(f"Created {config_path}")
+    if args.with_schedule and template.schedule_defaults is None:
+        raise ConfigError(f"Template {template.name} does not define a schedule")
+    config_text = (
+        template_config_text()
+        if args.template == "basic"
+        else render_template_config(args.template)
+    )
+    config_path.write_text(config_text, encoding="utf-8")
+    print(f"Created {config_path} from template {template.name}")
+    if args.with_schedule:
+        schedule_path = target / "events.csv"
+        schedule = build_trial_event_schedule(**vars(template.schedule_defaults))
+        write_event_schedule_csv(schedule_path, schedule)
+        print(f"Created {schedule_path}")
+    return 0
+
+
+def cmd_templates(args: argparse.Namespace) -> int:
+    if args.name is not None:
+        try:
+            template = get_template(args.name)
+        except ValueError as exc:
+            raise ConfigError(str(exc)) from exc
+        print(render_template_config(template.name))
+        return 0
+
+    print("Available templates:")
+    for template in list_templates():
+        schedule = "yes" if template.schedule_defaults is not None else "no"
+        print(f"- {template.name}: {template.summary} schedule={schedule}")
+        for note in template.notes:
+            print(f"  {note}")
     return 0
 
 
@@ -439,7 +474,21 @@ def build_parser() -> argparse.ArgumentParser:
         help="Folder where config should be created.",
     )
     init_p.add_argument("--force", action="store_true", help="Overwrite existing config.")
+    init_p.add_argument(
+        "--template",
+        default="basic",
+        help="Experiment template name. Run `decnef templates` to list options.",
+    )
+    init_p.add_argument(
+        "--with-schedule",
+        action="store_true",
+        help="Also create events.csv when the selected template defines one.",
+    )
     init_p.set_defaults(func=cmd_init)
+
+    templates_p = sub.add_parser("templates", help="List or print experiment templates.")
+    templates_p.add_argument("--name", default=None, help="Print config for one template.")
+    templates_p.set_defaults(func=cmd_templates)
 
     env_p = sub.add_parser("check-env", help="Check Python packages and external tools.")
     env_p.add_argument(
