@@ -12,6 +12,7 @@ from decnef.preproc.motion import (
     OfflineMotionProducts,
     motion_correct_epi_subset_and_make_reference,
 )
+from decnef.preproc.nuisance_masks import NuisanceMaskProducts, prepare_nuisance_masks
 from decnef.preproc.registration import EPIToT1Products, register_epi_to_t1
 
 
@@ -22,6 +23,7 @@ class PreprocExecutionProducts:
     fieldmap: FieldmapProducts | None = None
     offline_epi: OfflineEPIProducts | None = None
     epi_to_t1: EPIToT1Products | None = None
+    nuisance_masks: NuisanceMaskProducts | None = None
 
 
 def build_preproc_plan(cfg: DecnefConfig) -> list[PipelineStep]:
@@ -93,7 +95,7 @@ def build_preproc_plan(cfg: DecnefConfig) -> list[PipelineStep]:
             "Realtime-ready masks and decoder files",
             "nibabel, nilearn, FSL/FreeSurfer helpers",
             "Prepare masks and references used by nuisance regression and decoder scoring.",
-            outputs=("func/trans/epi_mask_mean.nii", "decoder-space references"),
+            outputs=("epi_mask_mean.nii", "rt_WM_mask.nii", "rt_Vent_mask.nii"),
         ),
     ]
     if not cfg.preproc.use_mni and cfg.preproc.analysis_space != "mni":
@@ -171,12 +173,23 @@ def execute_preproc(
             force=force,
         )
 
+    nuisance_masks = None
+    if anatomy is not None and epi_to_t1 is not None:
+        nuisance_masks = prepare_nuisance_masks(
+            anat_dir=cfg.subject_session_dir / "anat",
+            trans_dir=cfg.trans_dir,
+            subject_id=cfg.subject,
+            dry_run=dry_run,
+            force=force,
+        )
+
     return PreprocExecutionProducts(
         anatomy=anatomy,
         offline_motion=offline_motion,
         fieldmap=fieldmap,
         offline_epi=offline_epi,
         epi_to_t1=epi_to_t1,
+        nuisance_masks=nuisance_masks,
     )
 
 

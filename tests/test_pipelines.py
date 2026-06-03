@@ -4,6 +4,7 @@ from decnef.config.schema import config_from_mapping
 from decnef.preproc import (
     build_preproc_plan,
     execute_preproc,
+    nuisance_mask_products,
     prepare_pyhysco_fieldmap,
     pyhysco_phase_encoding_direction,
     pyhysco_polarity,
@@ -110,3 +111,17 @@ def test_execute_preproc_dry_run_resolves_core_products(tmp_path: Path) -> None:
         cfg.trans_dir / "epi_unwarped_mean.nii"
     )
     assert products.epi_to_t1.composite == cfg.trans_dir / "epi2t1_Composite.h5"
+    assert products.nuisance_masks.gs_mask == cfg.trans_dir / "epi_mask_mean.nii"
+    assert products.nuisance_masks.slice_slab == cfg.trans_dir / "rt_slice_slab.nii"
+    assert products.nuisance_masks.wm_epi == cfg.trans_dir / "rt_WM_mask.nii"
+    assert products.nuisance_masks.vent_epi == cfg.trans_dir / "rt_Vent_mask.nii"
+
+
+def test_nuisance_mask_products_keep_legacy_trans_paths(tmp_path: Path) -> None:
+    products = nuisance_mask_products(tmp_path / "anat", tmp_path / "func" / "trans")
+    assert products.gs_mask == tmp_path / "func" / "trans" / "epi_mask_mean.nii"
+    assert products.slice_slab == tmp_path / "func" / "trans" / "rt_slice_slab.nii"
+    assert products.wm_t1 == tmp_path / "func" / "trans" / "WM_T1.nii"
+    assert products.vent_t1 == tmp_path / "func" / "trans" / "Vent_T1.nii"
+    assert products.wm_epi == tmp_path / "func" / "trans" / "rt_WM_mask.nii"
+    assert products.vent_epi == tmp_path / "func" / "trans" / "rt_Vent_mask.nii"

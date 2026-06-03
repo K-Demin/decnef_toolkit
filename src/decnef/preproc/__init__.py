@@ -11,6 +11,11 @@ from .fieldmap import (
 )
 from .motion import OfflineMotionProducts, motion_correct_epi_subset_and_make_reference
 from .motion_reference import RTReferencePaths, set_rt_reference_if_missing
+from .nuisance_masks import (
+    NuisanceMaskProducts,
+    nuisance_mask_products,
+    prepare_nuisance_masks,
+)
 from .pipeline import PreprocExecutionProducts, build_preproc_plan, execute_preproc, run_preproc
 from .registration import EPIToT1Products, epi_to_t1_products, register_epi_to_t1
 
@@ -18,6 +23,7 @@ __all__ = [
     "AnatomyProducts",
     "EPIToT1Products",
     "FieldmapProducts",
+    "NuisanceMaskProducts",
     "OfflineEPIProducts",
     "OfflineMotionProducts",
     "PreprocExecutionProducts",
@@ -28,8 +34,10 @@ __all__ = [
     "execute_preproc",
     "motion_correct_fieldmaps_to_reference",
     "motion_correct_epi_subset_and_make_reference",
+    "nuisance_mask_products",
     "prepare_pyhysco_fieldmap",
     "prepare_anatomy",
+    "prepare_nuisance_masks",
     "prepare_offline_unwarped_epi",
     "offline_epi_products",
     "register_epi_to_t1",
