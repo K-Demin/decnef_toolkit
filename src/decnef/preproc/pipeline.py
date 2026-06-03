@@ -6,6 +6,10 @@ from pathlib import Path
 from decnef.config import ConfigError, DecnefConfig
 from decnef.pipeline_steps import PipelineStep
 from decnef.preproc.anatomy import AnatomyProducts, prepare_anatomy
+from decnef.preproc.decoder_space import (
+    DecoderSpaceProducts,
+    prepare_decoder_space_outputs,
+)
 from decnef.preproc.epi import OfflineEPIProducts, prepare_offline_unwarped_epi
 from decnef.preproc.fieldmap import FieldmapProducts, prepare_pyhysco_fieldmap
 from decnef.preproc.motion import (
@@ -24,6 +28,7 @@ class PreprocExecutionProducts:
     offline_epi: OfflineEPIProducts | None = None
     epi_to_t1: EPIToT1Products | None = None
     nuisance_masks: NuisanceMaskProducts | None = None
+    decoder_space: DecoderSpaceProducts | None = None
 
 
 def build_preproc_plan(cfg: DecnefConfig) -> list[PipelineStep]:
@@ -95,7 +100,7 @@ def build_preproc_plan(cfg: DecnefConfig) -> list[PipelineStep]:
             "Realtime-ready masks and decoder files",
             "nibabel, nilearn, FSL/FreeSurfer helpers",
             "Prepare masks and references used by nuisance regression and decoder scoring.",
-            outputs=("epi_mask_mean.nii", "rt_WM_mask.nii", "rt_Vent_mask.nii"),
+            outputs=("epi_mask_mean.nii", "rt_WM_mask.nii", "ROI_DECODER.txt"),
         ),
     ]
     if not cfg.preproc.use_mni and cfg.preproc.analysis_space != "mni":
@@ -183,6 +188,18 @@ def execute_preproc(
             force=force,
         )
 
+    decoder_space = None
+    if anatomy is not None and offline_epi is not None and _wants_mni_helpers(cfg):
+        decoder_space = prepare_decoder_space_outputs(
+            epi_mean=offline_epi.epi_unwarped_mean,
+            run_dir=offline_epi.epi_unwarped.parent,
+            trans_dir=cfg.trans_dir,
+            anat_dir=cfg.subject_session_dir / "anat",
+            decoder_template=cfg.paths.decoder,
+            dry_run=dry_run,
+            force=force,
+        )
+
     return PreprocExecutionProducts(
         anatomy=anatomy,
         offline_motion=offline_motion,
@@ -190,6 +207,7 @@ def execute_preproc(
         offline_epi=offline_epi,
         epi_to_t1=epi_to_t1,
         nuisance_masks=nuisance_masks,
+        decoder_space=decoder_space,
     )
 
 
@@ -207,9 +225,12 @@ def run_preproc(
 
 
 def _mni_template_for_preproc(cfg: DecnefConfig) -> Path | None:
-    wants_mni = cfg.preproc.use_mni or cfg.preproc.analysis_space == "mni"
-    if not wants_mni:
+    if not _wants_mni_helpers(cfg):
         return None
     if cfg.paths.mni_template is None:
         raise ConfigError("paths.mni_template is required for MNI preprocessing")
     return cfg.paths.mni_template
+
+
+def _wants_mni_helpers(cfg: DecnefConfig) -> bool:
+    return cfg.preproc.use_mni or cfg.preproc.analysis_space == "mni"
