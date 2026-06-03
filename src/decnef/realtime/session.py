@@ -6,6 +6,7 @@ from pathlib import Path
 from decnef.config import DecnefConfig
 from decnef.io import ParsedDICOMName, parse_dicom_name, prepare_realtime_volume_input
 from decnef.realtime.feedback import FeedbackPublisher
+from decnef.realtime.metadata import merge_session_metadata, realtime_session_metadata
 from decnef.realtime.volume import (
     RealtimeVolumeProcessor,
     RealtimeVolumeResult,
@@ -67,6 +68,7 @@ class RealtimeSessionRunner:
         self.incoming_dir = Path(incoming_dir or cfg.paths.incoming_root)
         self.publisher = publisher
         self.processor = RealtimeVolumeProcessor(cfg, settings)
+        self._metadata_written = False
 
     def discover(self, *, limit: int | None = None) -> list[DICOMVolume]:
         items = discover_existing_dicoms(self.incoming_dir, run=self.settings.run)
@@ -80,12 +82,15 @@ class RealtimeSessionRunner:
         return RealtimeSessionResult(run=self.settings.run, volumes=outputs)
 
     def process_existing(self, *, limit: int | None = None) -> RealtimeSessionResult:
+        self.write_session_metadata(mode="existing")
         outputs: list[RealtimeVolumeResult] = []
         for item in self.discover(limit=limit):
             outputs.append(self.process_dicom(item.dicom_path))
         return RealtimeSessionResult(run=self.settings.run, volumes=outputs)
 
     def process_dicom(self, dicom_path: Path) -> RealtimeVolumeResult:
+        if not self._metadata_written:
+            self.write_session_metadata(mode="online")
         parsed = parse_dicom_name(Path(dicom_path).name)
         if parsed is None:
             raise ValueError(f"DICOM filename is not parseable: {dicom_path}")
@@ -103,6 +108,18 @@ class RealtimeSessionRunner:
         if self.publisher is not None:
             self.publisher.publish(result)
         return result
+
+    def write_session_metadata(self, *, mode: str) -> None:
+        merge_session_metadata(
+            self.processor.paths.session_metadata_file,
+            realtime_session_metadata(
+                cfg=self.cfg,
+                settings=self.settings,
+                incoming_dir=self.incoming_dir,
+                mode=mode,
+            ),
+        )
+        self._metadata_written = True
 
 
 def _coerce_run_id(run: str | int | None) -> int | None:

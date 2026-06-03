@@ -12,7 +12,9 @@ from decnef.realtime import (
     JsonlFeedbackPublisher,
     LatestJsonFeedbackPublisher,
     RealtimeOnlineRunner,
+    RealtimeSessionRunner,
     RealtimeVolumeResult,
+    RealtimeVolumeSettings,
     EventSchedule,
     aggregate_trial_scores,
     build_trial_event_schedule,
@@ -397,6 +399,40 @@ def test_templates_parser_and_init_template_with_schedule(tmp_path: Path) -> Non
     assert (tmp_path / "events.csv").exists()
     assert "event_schedule: events.csv" in (tmp_path / "decnef_config.yml").read_text()
     assert EventSchedule.from_path(tmp_path / "events.csv").event_type_for_volume(11) == "iti"
+
+
+def test_session_metadata_is_written_for_run(tmp_path: Path) -> None:
+    events = _write_events(tmp_path)
+    cfg = config_from_mapping(
+        {
+            "subject": "sub-001",
+            "session": "day-01",
+            "paths": {
+                "data_root": str(tmp_path / "raw"),
+                "incoming_root": str(tmp_path / "incoming"),
+                "output_root": str(tmp_path / "derivatives"),
+                "decoder": str(tmp_path / "decoder.nii"),
+            },
+            "scanner": {"tr": 1.0, "epi_phase_encoding": "PA"},
+        }
+    )
+    settings = RealtimeVolumeSettings(
+        run="4",
+        analysis_space="epi",
+        enable_motion_regression=True,
+        event_schedule=EventSchedule.from_path(events),
+    )
+    runner = RealtimeSessionRunner(cfg, settings, incoming_dir=tmp_path / "incoming")
+    runner.write_session_metadata(mode="existing")
+
+    metadata_path = runner.processor.paths.session_metadata_file
+    payload = json.loads(metadata_path.read_text(encoding="utf-8"))
+
+    assert payload["run"] == "4"
+    assert payload["mode"] == "existing"
+    assert payload["analysis_space"] == "epi"
+    assert payload["enable_motion_regression"] is True
+    assert payload["event_schedule"] == str(events)
 
 
 def test_workflow_commands_include_template_specific_steps() -> None:

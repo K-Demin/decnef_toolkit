@@ -98,6 +98,8 @@ The packaged `process-existing` runner can convert and process already-present
 DICOM files for one run in scan order. `watch` wraps the same runner for online
 incoming files. Feedback can be written as JSONL events or a latest-score JSON
 snapshot for a display/behavior process to read.
+Each executed run also writes `func/<run>/session_metadata.json` with the
+analysis space, fieldmap method, reference files, censor settings, and schedule.
 
 For PyHySCO, realtime processing preloads the fixed reference geometry and
 fieldmap once per run by default (`realtime.use_preloaded_pyhysco: true`). Each

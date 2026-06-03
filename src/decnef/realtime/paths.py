@@ -63,6 +63,10 @@ class RealtimeRunPaths:
     def scores_z_file(self) -> Path:
         return self.run_dir / "scores_z.csv"
 
+    @property
+    def session_metadata_file(self) -> Path:
+        return self.run_dir / "session_metadata.json"
+
     def ensure_dirs(self) -> None:
         for directory in (
             self.raw_dir,

@@ -17,6 +17,7 @@ from .motion import (
     create_motion_corrector,
     motion_correct_volume_to_reference,
 )
+from .metadata import merge_session_metadata, realtime_session_metadata
 from .normalization import RTPStyleVoxelNormalizer
 from .paths import RealtimeRunPaths, realtime_run_paths
 from .pipeline import build_realtime_plan, run_realtime
@@ -63,9 +64,11 @@ __all__ = [
     "discover_existing_dicoms",
     "feedback_payload",
     "framewise_displacement",
+    "merge_session_metadata",
     "load_reference_score_stats",
     "motion_correct_volume_to_reference",
     "realtime_run_paths",
+    "realtime_session_metadata",
     "resolve_ants_unwarp_inputs",
     "resolve_pyhysco_fieldmap",
     "robust_z",
