@@ -105,3 +105,8 @@ def test_execute_preproc_dry_run_resolves_core_products(tmp_path: Path) -> None:
     assert products.offline_motion.epi_mc == cfg.paths.epi.parent / "epi_mc.nii"
     assert products.offline_motion.rt_reference.epi == cfg.rt_ref_epi
     assert products.fieldmap.pyhysco_fieldmap == cfg.pyhysco_fieldmap
+    assert products.offline_epi.epi_unwarped == cfg.paths.epi.parent / "epi_unwarped.nii"
+    assert products.offline_epi.trans_epi_unwarped_mean == (
+        cfg.trans_dir / "epi_unwarped_mean.nii"
+    )
+    assert products.epi_to_t1.composite == cfg.trans_dir / "epi2t1_Composite.h5"

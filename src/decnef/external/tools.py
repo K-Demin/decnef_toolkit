@@ -27,6 +27,12 @@ EXTERNAL_TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec("FastSurfer", "run_fastsurfer.sh", "T1 segmentation", ("preproc",)),
     ToolSpec("FSL MCFLIRT", "mcflirt", "AP/PA and EPI motion correction helper", ("preproc",)),
     ToolSpec("FSL FLIRT", "flirt", "Anatomical mask resampling", ("preproc",)),
+    ToolSpec(
+        "FSL copy geometry",
+        "fslcpgeom",
+        "Copy NIfTI geometry after registration",
+        ("preproc",),
+    ),
     ToolSpec("FSL fslmaths", "fslmaths", "Temporal means and image math", ("preproc",)),
     ToolSpec("ANTs registration", "antsRegistration", "EPI-to-T1 registration", ("preproc",)),
     ToolSpec(

@@ -6,11 +6,13 @@ from pathlib import Path
 from decnef.config import ConfigError, DecnefConfig
 from decnef.pipeline_steps import PipelineStep
 from decnef.preproc.anatomy import AnatomyProducts, prepare_anatomy
+from decnef.preproc.epi import OfflineEPIProducts, prepare_offline_unwarped_epi
 from decnef.preproc.fieldmap import FieldmapProducts, prepare_pyhysco_fieldmap
 from decnef.preproc.motion import (
     OfflineMotionProducts,
     motion_correct_epi_subset_and_make_reference,
 )
+from decnef.preproc.registration import EPIToT1Products, register_epi_to_t1
 
 
 @dataclass(frozen=True)
@@ -18,6 +20,8 @@ class PreprocExecutionProducts:
     anatomy: AnatomyProducts | None = None
     offline_motion: OfflineMotionProducts | None = None
     fieldmap: FieldmapProducts | None = None
+    offline_epi: OfflineEPIProducts | None = None
+    epi_to_t1: EPIToT1Products | None = None
 
 
 def build_preproc_plan(cfg: DecnefConfig) -> list[PipelineStep]:
@@ -142,10 +146,37 @@ def execute_preproc(
             force=force,
         )
 
+    offline_epi = None
+    if offline_motion is not None and fieldmap is not None:
+        offline_epi = prepare_offline_unwarped_epi(
+            epi_mc=offline_motion.epi_mc,
+            trans_dir=cfg.trans_dir,
+            fmap_dir=cfg.fmap_dir,
+            epi_phase_encoding=cfg.scanner.epi_phase_encoding,
+            rt_ref_epi=cfg.rt_ref_epi,
+            fieldmap_method=cfg.preproc.fieldmap_method,
+            dry_run=dry_run,
+            force=force,
+        )
+
+    epi_to_t1 = None
+    if anatomy is not None and offline_epi is not None:
+        epi_to_t1 = register_epi_to_t1(
+            epi_mean=offline_epi.epi_unwarped_mean,
+            epi_mask_mean=offline_epi.epi_mask_mean,
+            t1_n4=anatomy.t1_n4,
+            t1_mask=anatomy.t1_combined_mask,
+            trans_dir=cfg.trans_dir,
+            dry_run=dry_run,
+            force=force,
+        )
+
     return PreprocExecutionProducts(
         anatomy=anatomy,
         offline_motion=offline_motion,
         fieldmap=fieldmap,
+        offline_epi=offline_epi,
+        epi_to_t1=epi_to_t1,
     )
 
 

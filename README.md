@@ -41,7 +41,8 @@ decnef trial-scores --scores func/1/scores.csv --event-schedule events.csv --out
 
 `preproc` prints the full offline plan by default. With `--execute`, it now runs
 the configured anatomy adapters, offline RTPSpy motion-reference creation, and
-PyHySCO AP/PA fieldmap prep. `prepare-fieldmap`, `convert-dicom`,
+PyHySCO AP/PA fieldmap prep, then applies the fieldmap to the offline EPI and
+builds the EPI-to-T1 transform. `prepare-fieldmap`, `convert-dicom`,
 `apply-fieldmap`, `mc-volume`, `process-volume`, and `process-existing` dry-run
 by default and run their concrete processing block when `--execute` is added.
 `watch` also dry-runs by default; with `--execute` it starts a watchdog loop for
@@ -157,7 +158,7 @@ External neuroimaging tools still need to be installed or loaded separately:
 
 ## Porting Roadmap
 
-1. Finish offline EPI unwarp, EPI-to-T1 registration, and nuisance mask execution.
+1. Finish offline nuisance mask execution and MNI/QC helper outputs.
 2. Add socket/queue feedback adapters where behavior scripts need them.
 3. Broaden tests around real NIfTI fixtures and external-tool dry runs.
 4. Add end-to-end dry-run examples for common experiment types.
