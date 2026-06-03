@@ -1,4 +1,11 @@
 from .fieldmap import apply_fieldmap_file, resolve_ants_unwarp_inputs, resolve_pyhysco_fieldmap
+from .feedback import (
+    CompositeFeedbackPublisher,
+    JsonlFeedbackPublisher,
+    LatestJsonFeedbackPublisher,
+    QueueFeedbackPublisher,
+    feedback_payload,
+)
 from .motion import (
     MotionCorrectionResult,
     create_motion_corrector,
@@ -16,12 +23,19 @@ from .session import (
 )
 from .transforms import AnalysisTransformResult, apply_analysis_transform
 from .volume import RealtimeVolumeProcessor, RealtimeVolumeResult, RealtimeVolumeSettings
+from .watch import OnlineDrainResult, RealtimeOnlineRunner
 
 __all__ = [
     "AnalysisTransformResult",
+    "CompositeFeedbackPublisher",
     "DICOMVolume",
+    "JsonlFeedbackPublisher",
+    "LatestJsonFeedbackPublisher",
     "MotionCorrectionResult",
+    "OnlineDrainResult",
+    "QueueFeedbackPublisher",
     "RTPStyleVoxelNormalizer",
+    "RealtimeOnlineRunner",
     "RealtimeRunPaths",
     "RealtimeSessionResult",
     "RealtimeSessionRunner",
@@ -34,6 +48,7 @@ __all__ = [
     "compute_dvars",
     "create_motion_corrector",
     "discover_existing_dicoms",
+    "feedback_payload",
     "framewise_displacement",
     "motion_correct_volume_to_reference",
     "realtime_run_paths",

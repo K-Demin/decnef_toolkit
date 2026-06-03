@@ -33,14 +33,16 @@ decnef convert-dicom --config my_experiment/decnef_config.yml --input incoming/0
 decnef apply-fieldmap --config my_experiment/decnef_config.yml --input mc/vol_00001.nii --output unwarped/vol_00001.nii
 decnef mc-volume --config my_experiment/decnef_config.yml --input raw/vol_00001.nii --output mc/vol_00001.nii
 decnef process-volume --config my_experiment/decnef_config.yml --run 001 --input raw/vol_00001.nii --volume-idx 1
-decnef process-existing --config my_experiment/decnef_config.yml --run 1
+decnef process-existing --config my_experiment/decnef_config.yml --run 1 --feedback-latest-json feedback/latest.json
+decnef watch --config my_experiment/decnef_config.yml --run 1 --feedback-jsonl feedback/events.jsonl
 decnef rt --config my_experiment/decnef_config.yml
 ```
 
 `preproc` and `rt` currently print the full-session plan. `prepare-fieldmap`,
 `convert-dicom`, `apply-fieldmap`, `mc-volume`, `process-volume`, and
 `process-existing` dry-run by default and run their concrete processing block
-when `--execute` is added.
+when `--execute` is added. `watch` also dry-runs by default; with `--execute` it
+starts a watchdog loop for incoming DICOM files.
 
 ## Repository Shape
 
@@ -85,8 +87,9 @@ Decoder scoring: dot product of processed EPI pattern and target MVP
 Sending / saving realtime feedback score
 
 The packaged `process-existing` runner can convert and process already-present
-DICOM files for one run in scan order. Online file watching and
-behavioral-computer feedback will wrap this block later.
+DICOM files for one run in scan order. `watch` wraps the same runner for online
+incoming files. Feedback can be written as JSONL events or a latest-score JSON
+snapshot for a display/behavior process to read.
 
 ## Environments
 
@@ -103,9 +106,8 @@ External neuroimaging tools still need to be installed or loaded separately:
 
 ## Porting Roadmap
 
-1. Add online watchdog handling on top of `RealtimeSessionRunner`.
-2. Port PyHySCO apply batching / preload policy from the original realtime loop.
-3. Add feedback publishing adapters for behavior/display computers.
-4. Replace remaining script globals with config values.
-5. Broaden tests around real NIfTI fixtures and external-tool dry runs.
-6. Enable full-session `rt --execute`.
+1. Port PyHySCO apply batching / preload policy from the original realtime loop.
+2. Add socket/queue feedback adapters where behavior scripts need them.
+3. Replace remaining script globals with config values.
+4. Broaden tests around real NIfTI fixtures and external-tool dry runs.
+5. Enable full-session `rt --execute`.

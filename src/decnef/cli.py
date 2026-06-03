@@ -14,10 +14,14 @@ from decnef.io import (
 from decnef.pipeline_steps import format_steps
 from decnef.preproc import prepare_pyhysco_fieldmap, run_preproc
 from decnef.realtime import (
+    CompositeFeedbackPublisher,
+    JsonlFeedbackPublisher,
+    LatestJsonFeedbackPublisher,
+    RealtimeOnlineRunner,
+    RealtimeSessionRunner,
     RealtimeVolumeProcessor,
     RealtimeVolumeResult,
     RealtimeVolumeSettings,
-    RealtimeSessionRunner,
     apply_fieldmap_file,
     motion_correct_volume_to_reference,
     realtime_run_paths,
@@ -176,6 +180,17 @@ def _volume_settings_from_args(cfg, args: argparse.Namespace) -> RealtimeVolumeS
     )
 
 
+def _publisher_from_args(args: argparse.Namespace):
+    publishers = []
+    if getattr(args, "feedback_jsonl", None) is not None:
+        publishers.append(JsonlFeedbackPublisher(args.feedback_jsonl))
+    if getattr(args, "feedback_latest_json", None) is not None:
+        publishers.append(LatestJsonFeedbackPublisher(args.feedback_latest_json))
+    if not publishers:
+        return None
+    return CompositeFeedbackPublisher(publishers)
+
+
 def _print_volume_result(result: RealtimeVolumeResult) -> None:
     print("Realtime volume outputs:")
     print(f"raw:       {result.raw_nii}")
@@ -228,6 +243,7 @@ def cmd_process_existing(args: argparse.Namespace) -> int:
         cfg,
         settings,
         incoming_dir=args.incoming or cfg.paths.incoming_root,
+        publisher=_publisher_from_args(args),
     )
     if args.execute:
         result = runner.process_existing(limit=args.limit)
@@ -236,6 +252,37 @@ def cmd_process_existing(args: argparse.Namespace) -> int:
     _print_session_result(result)
     if not args.execute:
         print("\nDry run only. Add --execute to convert/process existing DICOMs.")
+    return 0
+
+
+def cmd_watch(args: argparse.Namespace) -> int:
+    cfg = load_config(args.config)
+    settings = _volume_settings_from_args(cfg, args)
+    runner = RealtimeSessionRunner(
+        cfg,
+        settings,
+        incoming_dir=args.incoming or cfg.paths.incoming_root,
+        publisher=_publisher_from_args(args),
+    )
+    online = RealtimeOnlineRunner(runner, start_scan=args.start_scan)
+    if not args.execute:
+        count = online.enqueue_existing(limit=args.limit_existing)
+        dry = online.drain_ready(max_count=0)
+        print("Online watch:")
+        print(f"incoming:       {runner.incoming_dir}")
+        print(f"run:            {settings.run}")
+        print(f"queued existing:{count}")
+        print(f"expected scan:  {dry.expected_scan}")
+        print(f"pending scans:  {dry.pending_scans}")
+        print("\nDry run only. Add --execute to start watchdog.")
+        return 0
+
+    print(f"Watching {runner.incoming_dir} for run {settings.run}. Press Ctrl+C to stop.")
+    online.watch_forever(
+        poll_interval_s=args.poll_interval,
+        process_existing_first=args.process_existing_first,
+        limit_existing=args.limit_existing,
+    )
     return 0
 
 
@@ -425,8 +472,33 @@ def build_parser() -> argparse.ArgumentParser:
     existing_p.add_argument("--enable-original-score", action="store_true")
     existing_p.add_argument("--enable-motion-regression", action="store_true")
     existing_p.add_argument("--no-score", action="store_true")
+    existing_p.add_argument("--feedback-jsonl", type=Path, default=None)
+    existing_p.add_argument("--feedback-latest-json", type=Path, default=None)
     existing_p.add_argument("--execute", action="store_true", help="Run conversion and processing.")
     existing_p.set_defaults(func=cmd_process_existing)
+
+    watch_p = sub.add_parser(
+        "watch",
+        help="Watch incoming DICOMs for one run and process them in order.",
+    )
+    _add_config_arg(watch_p)
+    watch_p.add_argument("--run", required=True, help="DICOM run/block id to process.")
+    watch_p.add_argument("--incoming", type=Path, default=None, help="Override incoming DICOM dir.")
+    watch_p.add_argument("--start-scan", type=int, default=1, help="First expected scan number.")
+    watch_p.add_argument("--limit-existing", type=int, default=None)
+    watch_p.add_argument("--process-existing-first", action="store_true")
+    watch_p.add_argument("--poll-interval", type=float, default=0.1)
+    watch_p.add_argument("--analysis-space", choices=["epi", "t1", "mni"], default=None)
+    watch_p.add_argument("--method", choices=["pyhysco", "ants"], default=None)
+    watch_p.add_argument("--device", default=None, help="PyTorch device for PyHySCO apply.")
+    watch_p.add_argument("--decoder-roi-txt", type=Path, default=None)
+    watch_p.add_argument("--enable-original-score", action="store_true")
+    watch_p.add_argument("--enable-motion-regression", action="store_true")
+    watch_p.add_argument("--no-score", action="store_true")
+    watch_p.add_argument("--feedback-jsonl", type=Path, default=None)
+    watch_p.add_argument("--feedback-latest-json", type=Path, default=None)
+    watch_p.add_argument("--execute", action="store_true", help="Start online watchdog.")
+    watch_p.set_defaults(func=cmd_watch)
 
     dicom_p = sub.add_parser("convert-dicom", help="Convert one incoming DICOM to raw NIfTI.")
     _add_config_arg(dicom_p)

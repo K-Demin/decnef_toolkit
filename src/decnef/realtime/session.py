@@ -5,6 +5,7 @@ from pathlib import Path
 
 from decnef.config import DecnefConfig
 from decnef.io import ParsedDICOMName, parse_dicom_name, prepare_realtime_volume_input
+from decnef.realtime.feedback import FeedbackPublisher
 from decnef.realtime.volume import (
     RealtimeVolumeProcessor,
     RealtimeVolumeResult,
@@ -59,10 +60,12 @@ class RealtimeSessionRunner:
         settings: RealtimeVolumeSettings,
         *,
         incoming_dir: Path | None = None,
+        publisher: FeedbackPublisher | None = None,
     ) -> None:
         self.cfg = cfg
         self.settings = settings
         self.incoming_dir = Path(incoming_dir or cfg.paths.incoming_root)
+        self.publisher = publisher
         self.processor = RealtimeVolumeProcessor(cfg, settings)
 
     def discover(self, *, limit: int | None = None) -> list[DICOMVolume]:
@@ -79,13 +82,27 @@ class RealtimeSessionRunner:
     def process_existing(self, *, limit: int | None = None) -> RealtimeSessionResult:
         outputs: list[RealtimeVolumeResult] = []
         for item in self.discover(limit=limit):
-            prepared = prepare_realtime_volume_input(
-                dicom_path=item.dicom_path,
-                raw_dir=self.processor.paths.raw_dir,
-                volume_idx=item.volume_idx,
-            )
-            outputs.append(self.processor.process_nifti(prepared.raw_nii, item.volume_idx))
+            outputs.append(self.process_dicom(item.dicom_path))
         return RealtimeSessionResult(run=self.settings.run, volumes=outputs)
+
+    def process_dicom(self, dicom_path: Path) -> RealtimeVolumeResult:
+        parsed = parse_dicom_name(Path(dicom_path).name)
+        if parsed is None:
+            raise ValueError(f"DICOM filename is not parseable: {dicom_path}")
+        expected_run = _coerce_run_id(self.settings.run)
+        if expected_run is not None and parsed.run_id != expected_run:
+            raise ValueError(
+                f"DICOM run_id={parsed.run_id} does not match runner run={self.settings.run}"
+            )
+        prepared = prepare_realtime_volume_input(
+            dicom_path=Path(dicom_path),
+            raw_dir=self.processor.paths.raw_dir,
+            volume_idx=parsed.scan,
+        )
+        result = self.processor.process_nifti(prepared.raw_nii, parsed.scan)
+        if self.publisher is not None:
+            self.publisher.publish(result)
+        return result
 
 
 def _coerce_run_id(run: str | int | None) -> int | None:

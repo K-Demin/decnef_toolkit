@@ -1,4 +1,6 @@
+import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -6,7 +8,12 @@ from decnef.config.schema import config_from_mapping
 from decnef.decoder import DecoderScorer
 from decnef.io import parse_dicom_name, prepare_realtime_volume_input
 from decnef.realtime import (
+    JsonlFeedbackPublisher,
+    LatestJsonFeedbackPublisher,
+    RealtimeOnlineRunner,
+    RealtimeVolumeResult,
     discover_existing_dicoms,
+    feedback_payload,
     framewise_displacement,
     realtime_run_paths,
     robust_z,
@@ -71,6 +78,65 @@ def test_discover_existing_dicoms_filters_run_and_sorts_scan(tmp_path: Path) -> 
         "001_000004_000001.dcm",
         "001_000004_000003.dcm",
     ]
+
+
+def _dummy_result(volume_idx: int) -> RealtimeVolumeResult:
+    base = Path("/run")
+    return RealtimeVolumeResult(
+        volume_idx=volume_idx,
+        raw_nii=base / "raw.nii",
+        mc_nii=base / "mc.nii",
+        unwarped_nii=base / "uw.nii",
+        reg_nii=base / "reg.nii",
+        score_input_nii=base / "score.nii",
+        score_input_orig_nii=None,
+        fd=0.12,
+        reg_ready=True,
+        score_raw=1.5,
+    )
+
+
+def test_feedback_payload_and_file_publishers(tmp_path: Path) -> None:
+    result = _dummy_result(5)
+    payload = feedback_payload(result)
+
+    assert payload["volume_idx"] == 5
+    assert payload["score_raw"] == 1.5
+    jsonl = tmp_path / "feedback.jsonl"
+    latest = tmp_path / "latest.json"
+    JsonlFeedbackPublisher(jsonl).publish(result)
+    LatestJsonFeedbackPublisher(latest).publish(result)
+
+    assert json.loads(jsonl.read_text(encoding="utf-8").splitlines()[0])["volume_idx"] == 5
+    assert json.loads(latest.read_text(encoding="utf-8"))["score_raw"] == 1.5
+
+
+def test_online_runner_waits_for_expected_scan(tmp_path: Path) -> None:
+    class DummyRunner:
+        settings = SimpleNamespace(run="4")
+
+        def __init__(self) -> None:
+            self.calls: list[str] = []
+
+        def process_dicom(self, dicom_path: Path) -> RealtimeVolumeResult:
+            self.calls.append(dicom_path.name)
+            parsed = dicom_path.stem.split("_")
+            return _dummy_result(int(parsed[2]))
+
+    runner = DummyRunner()
+    online = RealtimeOnlineRunner(runner, start_scan=1)
+    scan_2 = tmp_path / "001_000004_000002.dcm"
+    scan_1 = tmp_path / "001_000004_000001.dcm"
+    scan_2.touch()
+    scan_1.touch()
+
+    assert online.enqueue(scan_2) is True
+    assert online.drain_ready().processed == []
+    assert online.enqueue(scan_1) is True
+    drained = online.drain_ready()
+
+    assert [result.volume_idx for result in drained.processed] == [1, 2]
+    assert runner.calls == ["001_000004_000001.dcm", "001_000004_000002.dcm"]
 
 
 def test_framewise_displacement_uses_degree_rotations() -> None:

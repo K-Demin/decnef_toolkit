@@ -65,6 +65,8 @@ Current concrete adapters:
 - `decnef.realtime.pyhysco_apply.PreloadedPyHyscoApplier`
 - `decnef.realtime.volume.RealtimeVolumeProcessor`
 - `decnef.realtime.session.RealtimeSessionRunner`
+- `decnef.realtime.watch.RealtimeOnlineRunner`
+- `decnef.realtime.feedback.JsonlFeedbackPublisher`
 - `decnef.realtime.transforms.apply_analysis_transform`
 - `decnef.realtime.qc.RealtimeQcState`
 
@@ -105,3 +107,9 @@ The reusable realtime core currently starts from a single-volume NIfTI:
 `RealtimeSessionRunner` keeps one `RealtimeVolumeProcessor` alive across all
 existing DICOMs in a run, so motion, FD, DVARS, normalization, and optional
 regression state persist across volumes.
+
+`RealtimeOnlineRunner` wraps that runner with an ordered incoming-DICOM queue.
+It can be driven by watchdog events and only processes the expected scan, so
+late/out-of-order filesystem events do not corrupt motion or regression state.
+Feedback publishers can write every processed result to JSONL and/or a latest
+JSON snapshot for behavior/display code.
