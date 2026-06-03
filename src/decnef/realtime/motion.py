@@ -22,6 +22,15 @@ def _load_rtp_volreg():
     return RtpVolreg
 
 
+def create_motion_corrector(ref_epi: Path):
+    RtpVolreg = _load_rtp_volreg()
+    volreg = RtpVolreg(regmode="heptic")
+    volreg.ignore_init = 0
+    volreg.save_proc = False
+    volreg.set_ref_vol(str(ref_epi))
+    return volreg
+
+
 def motion_correct_volume_to_reference(
     *,
     ref_epi: Path,
@@ -35,11 +44,7 @@ def motion_correct_volume_to_reference(
     import numpy as np
 
     if volreg is None:
-        RtpVolreg = _load_rtp_volreg()
-        volreg = RtpVolreg(regmode="heptic")
-        volreg.ignore_init = 0
-        volreg.save_proc = False
-        volreg.set_ref_vol(str(ref_epi))
+        volreg = create_motion_corrector(ref_epi)
 
     img = nib.load(str(raw_nii))
     data = np.asanyarray(img.dataobj).astype(np.float32)

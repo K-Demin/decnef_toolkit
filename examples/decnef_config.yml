@@ -26,7 +26,15 @@ realtime:
   use_preloaded_pyhysco: true
   save_intermediate_unwarped: true
   pipeline_engine: parallel_ordered
+  voxel_norm_ref_volumes: 1
+  enable_motion_regression: false
+  enable_fd_censor: false
+  fd_threshold: 0.3
+  enable_dvars_censor: false
+  dvars_threshold: 3.0
+  dvars_warmup: 20
 
 decoder:
   kind: dot_product
   mask:
+  roi_txt:

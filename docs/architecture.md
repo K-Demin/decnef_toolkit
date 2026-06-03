@@ -63,6 +63,9 @@ Current concrete adapters:
 - `decnef.realtime.motion.motion_correct_volume_to_reference`
 - `decnef.realtime.fieldmap.apply_fieldmap_file`
 - `decnef.realtime.pyhysco_apply.PreloadedPyHyscoApplier`
+- `decnef.realtime.volume.RealtimeVolumeProcessor`
+- `decnef.realtime.transforms.apply_analysis_transform`
+- `decnef.realtime.qc.RealtimeQcState`
 
 ## Compatibility
 
@@ -85,3 +88,14 @@ The intended fieldmap/motion logic is:
 - Build the PyHySCO fieldmap from those aligned AP/PA means.
 - In realtime, motion-correct each incoming EPI to `rt_ref_epi.nii`.
 - Apply the fieldmap to that motion-corrected incoming EPI.
+
+The reusable realtime core currently starts from a single-volume NIfTI:
+
+- stage/copy to `func/<run>/raw/vol_XXXXX.nii`
+- motion-correct to `func/<run>/mc/vol_XXXXX_mc.nii`
+- write `motion_rt.1D`, `fd_rt.csv`, optional `dvars_rt.csv`
+- unwarp to `func/<run>/unwarped/vol_XXXXX_mc_uw.nii`
+- regress or normalize to `func/<run>/reg/vol_XXXXX_reg.nii`
+- optionally transform to `func/<run>/t1` or `func/<run>/mni`
+- score with a decoder NIfTI or ROI_DECODER.txt
+- write `scores.csv` and optional `scores_z.csv`

@@ -1,3 +1,3 @@
-from .scoring import dot_product_score
+from .scoring import DecoderScorer, dot_product_score
 
-__all__ = ["dot_product_score"]
+__all__ = ["DecoderScorer", "dot_product_score"]

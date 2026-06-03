@@ -8,7 +8,14 @@ from decnef.external import check_external_tools, check_python_packages, format_
 from decnef.io import check_configured_data, format_data_checks
 from decnef.pipeline_steps import format_steps
 from decnef.preproc import prepare_pyhysco_fieldmap, run_preproc
-from decnef.realtime import apply_fieldmap_file, motion_correct_volume_to_reference, run_realtime
+from decnef.realtime import (
+    RealtimeVolumeProcessor,
+    RealtimeVolumeResult,
+    RealtimeVolumeSettings,
+    apply_fieldmap_file,
+    motion_correct_volume_to_reference,
+    run_realtime,
+)
 
 
 def _add_config_arg(parser: argparse.ArgumentParser) -> None:
@@ -141,6 +148,61 @@ def cmd_mc_volume(args: argparse.Namespace) -> int:
     return 0
 
 
+def _volume_settings_from_args(cfg, args: argparse.Namespace) -> RealtimeVolumeSettings:
+    return RealtimeVolumeSettings(
+        run=args.run,
+        analysis_space=args.analysis_space or cfg.preproc.analysis_space,
+        fieldmap_method=args.method or cfg.preproc.fieldmap_method,
+        enable_scoring=not args.no_score,
+        enable_original_score=args.enable_original_score,
+        decoder_roi_txt=args.decoder_roi_txt or cfg.decoder.roi_txt,
+        norm_ref_volumes=cfg.realtime.voxel_norm_ref_volumes,
+        enable_motion_regression=args.enable_motion_regression
+        or cfg.realtime.enable_motion_regression,
+        skip_first_trs=cfg.realtime.skip_first_trs,
+        enable_fd_censor=cfg.realtime.enable_fd_censor,
+        fd_threshold=cfg.realtime.fd_threshold,
+        enable_dvars_censor=cfg.realtime.enable_dvars_censor,
+        dvars_threshold=cfg.realtime.dvars_threshold,
+        dvars_warmup=cfg.realtime.dvars_warmup,
+        pyhysco_device=args.device,
+    )
+
+
+def _print_volume_result(result: RealtimeVolumeResult) -> None:
+    print("Realtime volume outputs:")
+    print(f"raw:       {result.raw_nii}")
+    print(f"mc:        {result.mc_nii}")
+    print(f"unwarped:  {result.unwarped_nii}")
+    print(f"reg:       {result.reg_nii}")
+    print(f"score in:  {result.score_input_nii}")
+    if result.score_input_orig_nii is not None:
+        print(f"orig in:   {result.score_input_orig_nii}")
+    if result.fd is not None:
+        print(f"FD:        {result.fd}")
+        print(f"censor:    FD={result.fd_censor} DVARS={result.dvars_censor}")
+        print(f"reg ready: {result.reg_ready}")
+    if result.score_raw is not None:
+        print(f"score raw: {result.score_raw}")
+    if result.score_z is not None:
+        print(f"score z:   {result.score_z}")
+
+
+def cmd_process_volume(args: argparse.Namespace) -> int:
+    cfg = load_config(args.config)
+    if args.volume_idx < 1:
+        raise ConfigError("--volume-idx must be 1 or greater")
+    processor = RealtimeVolumeProcessor(cfg, _volume_settings_from_args(cfg, args))
+    if args.execute:
+        result = processor.process_nifti(args.input, args.volume_idx)
+    else:
+        result = processor.dry_run_outputs(args.volume_idx)
+    _print_volume_result(result)
+    if not args.execute:
+        print("\nDry run only. Add --execute to process the NIfTI volume.")
+    return 0
+
+
 def cmd_rt(args: argparse.Namespace) -> int:
     cfg = load_config(args.config)
     steps = run_realtime(cfg, dry_run=not args.execute)
@@ -237,6 +299,24 @@ def build_parser() -> argparse.ArgumentParser:
     )
     mc_p.add_argument("--execute", action="store_true", help="Run RTPSpy volreg.")
     mc_p.set_defaults(func=cmd_mc_volume)
+
+    proc_vol_p = sub.add_parser(
+        "process-volume",
+        help="Run or print one full realtime volume processing step.",
+    )
+    _add_config_arg(proc_vol_p)
+    proc_vol_p.add_argument("--input", required=True, type=Path, help="Raw single-volume NIfTI.")
+    proc_vol_p.add_argument("--run", default="001", help="Run folder under func/.")
+    proc_vol_p.add_argument("--volume-idx", type=int, default=1, help="1-based volume index.")
+    proc_vol_p.add_argument("--analysis-space", choices=["epi", "t1", "mni"], default=None)
+    proc_vol_p.add_argument("--method", choices=["pyhysco", "ants"], default=None)
+    proc_vol_p.add_argument("--device", default=None, help="PyTorch device for PyHySCO apply.")
+    proc_vol_p.add_argument("--decoder-roi-txt", type=Path, default=None)
+    proc_vol_p.add_argument("--enable-original-score", action="store_true")
+    proc_vol_p.add_argument("--enable-motion-regression", action="store_true")
+    proc_vol_p.add_argument("--no-score", action="store_true")
+    proc_vol_p.add_argument("--execute", action="store_true", help="Process the NIfTI volume.")
+    proc_vol_p.set_defaults(func=cmd_process_volume)
 
     rt_p = sub.add_parser("rt", help="Run or print realtime processing plan.")
     _add_config_arg(rt_p)

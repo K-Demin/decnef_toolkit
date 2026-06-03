@@ -12,6 +12,7 @@ version gives us:
 - explicit offline/realtime pipeline plans
 - a CLI entry point
 - concrete wrappers for AP/PA fieldmap prep, PyHySCO apply, and RTPSpy-style volume motion correction
+- a reusable per-volume realtime processor for NIfTI inputs
 
 The full scanner session runner is intentionally not enabled yet. The current
 working scripts should be ported into the module boundaries here step by step,
@@ -30,12 +31,13 @@ decnef preproc --config my_experiment/decnef_config.yml
 decnef prepare-fieldmap --config my_experiment/decnef_config.yml
 decnef apply-fieldmap --config my_experiment/decnef_config.yml --input mc/vol_00001.nii --output unwarped/vol_00001.nii
 decnef mc-volume --config my_experiment/decnef_config.yml --input raw/vol_00001.nii --output mc/vol_00001.nii
+decnef process-volume --config my_experiment/decnef_config.yml --run 001 --input raw/vol_00001.nii --volume-idx 1
 decnef rt --config my_experiment/decnef_config.yml
 ```
 
 `preproc` and `rt` currently print the full-session plan. `prepare-fieldmap`,
-`apply-fieldmap`, and `mc-volume` dry-run by default and run their concrete
-processing block when `--execute` is added.
+`apply-fieldmap`, `mc-volume`, and `process-volume` dry-run by default and run
+their concrete processing block when `--execute` is added.
 
 ## Repository Shape
 
@@ -45,8 +47,8 @@ src/decnef/
   external/    checks for FSL, ANTs, dcm2niix, FreeSurfer, Python packages
   io/          data/file checks and future DICOM/NIfTI staging
   preproc/     offline preprocessing plan, fieldmap prep, RT reference creation
-  realtime/    realtime plan, PyHySCO apply, single-volume motion correction
-  decoder/     decoder scoring helpers
+  realtime/    realtime plan, PyHySCO apply, motion, QC, transforms, one-volume core
+  decoder/     decoder scoring helpers and ROI_DECODER.txt support
   cli.py       decnef command
 ```
 
@@ -79,6 +81,10 @@ Optional EPI->T1 or EPI->T1->MNI transform (ANTs or GPU precomputed resampler)
 Decoder scoring: dot product of processed EPI pattern and target MVP  
 Sending / saving realtime feedback score
 
+The packaged `process-volume` block currently starts from an already converted
+single-volume NIfTI. DICOM watching/conversion and behavioral-computer feedback
+will wrap this block later.
+
 ## Environments
 
 `environment_rt.yml` is the main Python environment.
@@ -95,10 +101,9 @@ External neuroimaging tools still need to be installed or loaded separately:
 ## Porting Roadmap
 
 1. Wire DICOM watching / conversion into an experiment runner.
-2. Add session-level orchestration around the ported fieldmap and motion blocks.
+2. Add session-level orchestration around `RealtimeVolumeProcessor`.
 3. Port PyHySCO apply batching / preload policy from the original realtime loop.
-4. Port nuisance regression into `decnef.realtime.nuisance`.
-5. Port spatial transform code into `decnef.realtime.transforms`.
-6. Replace script globals with config values.
-7. Add tests around file selection and fieldmap/motion-reference consistency.
-8. Enable `--execute`.
+4. Add feedback publishing adapters for behavior/display computers.
+5. Replace remaining script globals with config values.
+6. Broaden tests around real NIfTI fixtures and external-tool dry runs.
+7. Enable full-session `rt --execute`.

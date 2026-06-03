@@ -57,12 +57,29 @@ class RealtimeConfig:
     use_preloaded_pyhysco: bool = True
     save_intermediate_unwarped: bool = True
     pipeline_engine: str = "parallel_ordered"
+    voxel_norm_ref_volumes: int = 1
+    enable_motion_regression: bool = False
+    enable_fd_censor: bool = False
+    fd_threshold: float = 0.3
+    enable_dvars_censor: bool = False
+    dvars_threshold: float = 3.0
+    dvars_warmup: int = 20
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "skip_first_trs", max(0, int(self.skip_first_trs)))
+        object.__setattr__(
+            self,
+            "voxel_norm_ref_volumes",
+            max(1, int(self.voxel_norm_ref_volumes)),
+        )
+        object.__setattr__(self, "dvars_warmup", max(1, int(self.dvars_warmup)))
 
 
 @dataclass(frozen=True)
 class DecoderConfig:
     kind: str = "dot_product"
     mask: Path | None = None
+    roi_txt: Path | None = None
 
     def __post_init__(self) -> None:
         kind = self.kind.lower()
@@ -170,10 +187,20 @@ def config_from_mapping(data: dict[str, Any], *, base_dir: Path | None = None) -
                 realtime_data.get("save_intermediate_unwarped", True)
             ),
             pipeline_engine=str(realtime_data.get("pipeline_engine", "parallel_ordered")),
+            voxel_norm_ref_volumes=int(realtime_data.get("voxel_norm_ref_volumes", 1)),
+            enable_motion_regression=bool(
+                realtime_data.get("enable_motion_regression", False)
+            ),
+            enable_fd_censor=bool(realtime_data.get("enable_fd_censor", False)),
+            fd_threshold=float(realtime_data.get("fd_threshold", 0.3)),
+            enable_dvars_censor=bool(realtime_data.get("enable_dvars_censor", False)),
+            dvars_threshold=float(realtime_data.get("dvars_threshold", 3.0)),
+            dvars_warmup=int(realtime_data.get("dvars_warmup", 20)),
         ),
         decoder=DecoderConfig(
             kind=str(decoder_data.get("kind", "dot_product")),
             mask=_optional_path(decoder_data.get("mask"), base_dir),
+            roi_txt=_optional_path(decoder_data.get("roi_txt"), base_dir),
         ),
     )
 
@@ -223,8 +250,16 @@ realtime:
   use_preloaded_pyhysco: true
   save_intermediate_unwarped: true
   pipeline_engine: parallel_ordered
+  voxel_norm_ref_volumes: 1
+  enable_motion_regression: false
+  enable_fd_censor: false
+  fd_threshold: 0.3
+  enable_dvars_censor: false
+  dvars_threshold: 3.0
+  dvars_warmup: 20
 
 decoder:
   kind: dot_product
   mask:
+  roi_txt:
 """
