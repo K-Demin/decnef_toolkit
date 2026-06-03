@@ -1,0 +1,43 @@
+subject: sub-001
+session: day-01
+
+paths:
+  data_root: /data/decnef/raw
+  incoming_root: /scanner/incoming
+  output_root: /data/decnef/derivatives
+  decoder: /data/decnef/decoders/target_mvp.nii
+  t1: anat/T1.nii.gz
+  epi: func/trans/epi_4d.nii
+  ap: fmap/AP.nii.gz
+  pa: fmap/PA.nii.gz
+  mni_template: /data/templates/MNI152_T1_1mm.nii.gz
+  pyhysco_src: /opt/PyHySCO-main/src
+
+scanner:
+  tr: 1.0
+  epi_phase_encoding: PA
+
+preproc:
+  fieldmap_method: pyhysco
+  motion_reference: first_run_mean
+  analysis_space: t1
+  use_mni: false
+
+realtime:
+  skip_first_trs: 0
+  use_preloaded_pyhysco: true
+  save_intermediate_unwarped: true
+  event_schedule: events.csv
+  pipeline_engine: parallel_ordered
+  voxel_norm_ref_volumes: 10
+  enable_motion_regression: true
+  enable_fd_censor: true
+  fd_threshold: 0.3
+  enable_dvars_censor: true
+  dvars_threshold: 3.0
+  dvars_warmup: 20
+
+decoder:
+  kind: dot_product
+  mask:
+  roi_txt:

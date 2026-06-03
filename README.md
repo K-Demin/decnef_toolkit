@@ -14,6 +14,7 @@ version gives us:
 - concrete wrappers for AP/PA fieldmap prep, PyHySCO apply, and RTPSpy-style volume motion correction
 - a reusable per-volume realtime processor for NIfTI inputs
 - existing-DICOM and online-watch runners that keep realtime state across volumes
+- checked-in example configs for basic, neurofeedback, and resting-state runs
 
 ## Intended Use
 
@@ -38,6 +39,10 @@ decnef rt --config my_experiment/decnef_config.yml --run 1 --mode watch
 decnef make-event-schedule --output events.csv --n-trials 20 --baseline-trs 10 --iti-trs 2 --cue-trs 1 --scans-trs 5 --delay-trs 1 --feedback-trs 3
 decnef trial-scores --scores func/1/scores.csv --event-schedule events.csv --output func/1/trial_scores.csv
 ```
+
+For a more guided setup, see [docs/quickstart.md](docs/quickstart.md). Copy
+`examples/nf_basic`, `examples/basic`, or `examples/resting_state` when starting
+a new experiment.
 
 `preproc` prints the full offline plan by default. With `--execute`, it now runs
 the configured anatomy adapters, offline RTPSpy motion-reference creation, and
@@ -160,4 +165,3 @@ External neuroimaging tools still need to be installed or loaded separately:
 ## Porting Roadmap
 
 1. Broaden tests around real NIfTI fixtures and external-tool dry runs.
-2. Add end-to-end dry-run examples for common experiment types.
