@@ -23,7 +23,10 @@ class ToolCheck:
 
 EXTERNAL_TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec("dcm2niix", "dcm2niix", "DICOM to NIfTI conversion", ("preproc", "realtime")),
+    ToolSpec("N4 bias correction", "N4BiasFieldCorrection", "T1 bias correction", ("preproc",)),
+    ToolSpec("FastSurfer", "run_fastsurfer.sh", "T1 segmentation", ("preproc",)),
     ToolSpec("FSL MCFLIRT", "mcflirt", "AP/PA and EPI motion correction helper", ("preproc",)),
+    ToolSpec("FSL FLIRT", "flirt", "Anatomical mask resampling", ("preproc",)),
     ToolSpec("FSL fslmaths", "fslmaths", "Temporal means and image math", ("preproc",)),
     ToolSpec("ANTs registration", "antsRegistration", "EPI-to-T1 registration", ("preproc",)),
     ToolSpec(

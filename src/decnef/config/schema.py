@@ -16,8 +16,10 @@ class PathsConfig:
     output_root: Path
     decoder: Path
     t1: Path | None = None
+    epi: Path | None = None
     ap: Path | None = None
     pa: Path | None = None
+    mni_template: Path | None = None
     pyhysco_src: Path | None = None
 
 
@@ -158,8 +160,10 @@ def config_from_mapping(data: dict[str, Any], *, base_dir: Path | None = None) -
         output_root=_path(paths_data.get("output_root"), base_dir),
         decoder=_path(paths_data.get("decoder"), base_dir),
         t1=_optional_path(paths_data.get("t1"), base_dir),
+        epi=_optional_path(paths_data.get("epi"), base_dir),
         ap=_optional_path(paths_data.get("ap"), base_dir),
         pa=_optional_path(paths_data.get("pa"), base_dir),
+        mni_template=_optional_path(paths_data.get("mni_template"), base_dir),
         pyhysco_src=_optional_path(paths_data.get("pyhysco_src"), base_dir),
     )
 

@@ -28,10 +28,16 @@ def check_configured_data(cfg: DecnefConfig) -> list[DataCheck]:
     ]
     if cfg.paths.t1 is not None:
         checks.append(DataCheck("T1", cfg.paths.t1, cfg.paths.t1.exists()))
+    if cfg.paths.epi is not None:
+        checks.append(DataCheck("offline EPI", cfg.paths.epi, cfg.paths.epi.exists()))
     if cfg.paths.ap is not None:
         checks.append(DataCheck("AP fieldmap", cfg.paths.ap, cfg.paths.ap.exists()))
     if cfg.paths.pa is not None:
         checks.append(DataCheck("PA fieldmap", cfg.paths.pa, cfg.paths.pa.exists()))
+    if cfg.paths.mni_template is not None:
+        checks.append(
+            DataCheck("MNI template", cfg.paths.mni_template, cfg.paths.mni_template.exists())
+        )
     return checks
 
 

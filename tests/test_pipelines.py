@@ -3,6 +3,7 @@ from pathlib import Path
 from decnef.config.schema import config_from_mapping
 from decnef.preproc import (
     build_preproc_plan,
+    execute_preproc,
     prepare_pyhysco_fieldmap,
     pyhysco_phase_encoding_direction,
     pyhysco_polarity,
@@ -76,3 +77,31 @@ def test_resolve_ants_unwarp_inputs_prefers_epi_aligned_outputs(tmp_path: Path) 
     assert inputs.warp == warp
     assert inputs.affine == affine
     assert inputs.reference == rt_ref
+
+
+def test_execute_preproc_dry_run_resolves_core_products(tmp_path: Path) -> None:
+    cfg = config_from_mapping(
+        {
+            "subject": "sub-001",
+            "session": "day-01",
+            "paths": {
+                "data_root": str(tmp_path / "raw"),
+                "incoming_root": str(tmp_path / "incoming"),
+                "output_root": str(tmp_path / "derivatives"),
+                "decoder": str(tmp_path / "decoder.nii"),
+                "t1": str(tmp_path / "anat" / "T1.nii.gz"),
+                "epi": str(tmp_path / "func" / "trans" / "epi_4d.nii"),
+                "ap": str(tmp_path / "fmap" / "AP.nii.gz"),
+                "pa": str(tmp_path / "fmap" / "PA.nii.gz"),
+                "pyhysco_src": str(tmp_path / "PyHySCO-main" / "src"),
+            },
+            "scanner": {"tr": 1.0, "epi_phase_encoding": "PA"},
+        }
+    )
+
+    products = execute_preproc(cfg, dry_run=True)
+
+    assert products.anatomy.t1_n4 == cfg.subject_session_dir / "anat" / "T1_N4.nii"
+    assert products.offline_motion.epi_mc == cfg.paths.epi.parent / "epi_mc.nii"
+    assert products.offline_motion.rt_reference.epi == cfg.rt_ref_epi
+    assert products.fieldmap.pyhysco_fieldmap == cfg.pyhysco_fieldmap

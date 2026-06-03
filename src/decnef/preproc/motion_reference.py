@@ -27,9 +27,12 @@ def set_rt_reference_if_missing(
     trans_dir: Path,
     *,
     overwrite: bool = False,
+    dry_run: bool = False,
 ) -> RTReferencePaths:
     """Create the distorted-space realtime motion reference files."""
-    paths = rt_reference_paths(ensure_dir(Path(trans_dir)))
+    paths = rt_reference_paths(Path(trans_dir) if dry_run else ensure_dir(Path(trans_dir)))
+    if dry_run:
+        return paths
     if overwrite or not paths.epi.exists():
         shutil.copyfile(epi_mean, paths.epi)
     if epi_mask_mean is not None and Path(epi_mask_mean).exists():

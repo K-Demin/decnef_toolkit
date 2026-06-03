@@ -24,21 +24,35 @@ def motion_correct_epi_subset_and_make_reference(
     epi_mask: Path | None = None,
     n_vols_for_mean: int | None = 20,
     overwrite_rt_reference: bool = False,
+    dry_run: bool = False,
+    force: bool = False,
 ) -> OfflineMotionProducts:
     """
     Offline RTPSpy motion correction matching the current DecNef logic:
     EPI is corrected to its first volume, then the MC mean becomes rt_ref_epi.nii.
     """
-    import nibabel as nib
-    import numpy as np
-
     epi_4d = Path(epi_4d)
     run_dir = epi_4d.parent
-    trans_dir = ensure_dir(Path(trans_dir))
+    trans_dir = Path(trans_dir) if dry_run else ensure_dir(Path(trans_dir))
     epi_mc = run_dir / "epi_mc.nii"
     motion_1d = run_dir / "motion.1D"
     epi_mean = run_dir / "epi_mc_mean.nii"
     epi_mask_mean = run_dir / "epi_mc_mask_mean.nii" if epi_mask is not None else None
+    existing = epi_mc.exists() and motion_1d.exists() and epi_mean.exists()
+    if epi_mask_mean is not None:
+        existing = existing and epi_mask_mean.exists()
+    if dry_run or (existing and not force):
+        rt_ref = set_rt_reference_if_missing(
+            epi_mean,
+            epi_mask_mean,
+            trans_dir,
+            overwrite=overwrite_rt_reference,
+            dry_run=dry_run,
+        )
+        return OfflineMotionProducts(epi_mc, motion_1d, epi_mean, epi_mask_mean, rt_ref)
+
+    import nibabel as nib
+    import numpy as np
 
     img = nib.load(str(epi_4d))
     data = np.asanyarray(img.dataobj)

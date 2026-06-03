@@ -1,7 +1,23 @@
 from __future__ import annotations
 
-from decnef.config import DecnefConfig
+from dataclasses import dataclass
+from pathlib import Path
+
+from decnef.config import ConfigError, DecnefConfig
 from decnef.pipeline_steps import PipelineStep
+from decnef.preproc.anatomy import AnatomyProducts, prepare_anatomy
+from decnef.preproc.fieldmap import FieldmapProducts, prepare_pyhysco_fieldmap
+from decnef.preproc.motion import (
+    OfflineMotionProducts,
+    motion_correct_epi_subset_and_make_reference,
+)
+
+
+@dataclass(frozen=True)
+class PreprocExecutionProducts:
+    anatomy: AnatomyProducts | None = None
+    offline_motion: OfflineMotionProducts | None = None
+    fieldmap: FieldmapProducts | None = None
 
 
 def build_preproc_plan(cfg: DecnefConfig) -> list[PipelineStep]:
@@ -81,11 +97,75 @@ def build_preproc_plan(cfg: DecnefConfig) -> list[PipelineStep]:
     return steps
 
 
-def run_preproc(cfg: DecnefConfig, *, dry_run: bool = True) -> list[PipelineStep]:
+def execute_preproc(
+    cfg: DecnefConfig,
+    *,
+    dry_run: bool = False,
+    force: bool = False,
+) -> PreprocExecutionProducts:
+    anatomy = None
+    if cfg.paths.t1 is not None:
+        anatomy = prepare_anatomy(
+            t1=cfg.paths.t1,
+            anat_dir=cfg.subject_session_dir / "anat",
+            subject_id=cfg.subject,
+            mni_template=_mni_template_for_preproc(cfg),
+            dry_run=dry_run,
+            force=force,
+        )
+
+    offline_motion = None
+    if cfg.paths.epi is not None:
+        offline_motion = motion_correct_epi_subset_and_make_reference(
+            epi_4d=cfg.paths.epi,
+            trans_dir=cfg.trans_dir,
+            dry_run=dry_run,
+            force=force,
+        )
+    elif not dry_run and not Path(cfg.rt_ref_epi).exists():
+        raise ConfigError(
+            "preproc execution needs paths.epi unless func/trans/rt_ref_epi.nii already exists"
+        )
+
+    fieldmap = None
+    if cfg.preproc.fieldmap_method == "pyhysco":
+        if cfg.paths.ap is None or cfg.paths.pa is None:
+            raise ConfigError("paths.ap and paths.pa are required for PyHySCO fieldmap prep")
+        fieldmap = prepare_pyhysco_fieldmap(
+            ap=cfg.paths.ap,
+            pa=cfg.paths.pa,
+            epi_ref=cfg.rt_ref_epi,
+            fmap_dir=cfg.fmap_dir,
+            epi_phase_encoding=cfg.scanner.epi_phase_encoding,
+            pyhysco_src=cfg.paths.pyhysco_src,
+            dry_run=dry_run,
+            force=force,
+        )
+
+    return PreprocExecutionProducts(
+        anatomy=anatomy,
+        offline_motion=offline_motion,
+        fieldmap=fieldmap,
+    )
+
+
+def run_preproc(
+    cfg: DecnefConfig,
+    *,
+    dry_run: bool = True,
+    force: bool = False,
+) -> list[PipelineStep]:
     steps = build_preproc_plan(cfg)
     if dry_run:
         return steps
-    raise NotImplementedError(
-        "Execution adapters are intentionally not wired in this scaffold yet. "
-        "Port current DecNef_py steps module-by-module before enabling execution."
-    )
+    execute_preproc(cfg, dry_run=False, force=force)
+    return steps
+
+
+def _mni_template_for_preproc(cfg: DecnefConfig) -> Path | None:
+    wants_mni = cfg.preproc.use_mni or cfg.preproc.analysis_space == "mni"
+    if not wants_mni:
+        return None
+    if cfg.paths.mni_template is None:
+        raise ConfigError("paths.mni_template is required for MNI preprocessing")
+    return cfg.paths.mni_template

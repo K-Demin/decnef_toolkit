@@ -100,8 +100,10 @@ paths:
   output_root: /data/decnef/derivatives
   decoder: /data/decnef/decoders/target_mvp.nii
   t1: anat/T1.nii.gz
+  epi: func/trans/epi_4d.nii
   ap: fmap/AP.nii.gz
   pa: fmap/PA.nii.gz
+  mni_template: /data/templates/MNI152_T1_1mm.nii.gz
   pyhysco_src: /opt/PyHySCO-main/src
 
 scanner:

@@ -13,6 +13,8 @@ def test_config_from_mapping_normalizes_phase_encoding() -> None:
                 "incoming_root": "incoming",
                 "output_root": "derivatives",
                 "decoder": "decoder.nii",
+                "epi": "func/trans/epi_4d.nii",
+                "mni_template": "templates/MNI.nii.gz",
             },
             "scanner": {"tr": 1.0, "epi_phase_encoding": "pa"},
         },
@@ -24,6 +26,8 @@ def test_config_from_mapping_normalizes_phase_encoding() -> None:
     assert cfg.rt_ref_epi == Path(
         "/tmp/decnef/derivatives/sub-001/day-01/func/trans/rt_ref_epi.nii"
     )
+    assert cfg.paths.epi == Path("/tmp/decnef/func/trans/epi_4d.nii")
+    assert cfg.paths.mni_template == Path("/tmp/decnef/templates/MNI.nii.gz")
 
 
 def test_default_pyhysco_fieldmap_path_keeps_legacy_name() -> None:

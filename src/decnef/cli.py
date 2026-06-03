@@ -141,10 +141,10 @@ def cmd_inspect(args: argparse.Namespace) -> int:
 
 def cmd_preproc(args: argparse.Namespace) -> int:
     cfg = load_config(args.config)
-    steps = run_preproc(cfg, dry_run=not args.execute)
+    steps = run_preproc(cfg, dry_run=not args.execute, force=args.force)
     print(format_steps(steps))
     if not args.execute:
-        print("\nDry run only. Execution adapters are not enabled in this scaffold.")
+        print("\nDry run only. Add --execute to run configured preprocessing adapters.")
     return 0
 
 
@@ -534,6 +534,7 @@ def build_parser() -> argparse.ArgumentParser:
     preproc_p = sub.add_parser("preproc", help="Run or print offline preprocessing plan.")
     _add_config_arg(preproc_p)
     preproc_p.add_argument("--execute", action="store_true", help="Run execution adapters.")
+    preproc_p.add_argument("--force", action="store_true", help="Rebuild existing outputs.")
     preproc_p.set_defaults(func=cmd_preproc)
 
     fmap_p = sub.add_parser("prepare-fieldmap", help="Prepare AP/PA fieldmap assets.")

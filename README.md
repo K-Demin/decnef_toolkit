@@ -39,13 +39,14 @@ decnef make-event-schedule --output events.csv --n-trials 20 --baseline-trs 10 -
 decnef trial-scores --scores func/1/scores.csv --event-schedule events.csv --output func/1/trial_scores.csv
 ```
 
-`preproc` currently prints the full offline plan. `prepare-fieldmap`,
-`convert-dicom`, `apply-fieldmap`, `mc-volume`, `process-volume`, and
-`process-existing` dry-run by default and run their concrete processing block
-when `--execute` is added. `watch` also dry-runs by default; with `--execute` it
-starts a watchdog loop for incoming DICOM files. `rt` prints the full realtime
-plan by default and, with `--execute`, wraps the same existing-DICOM or online
-watch runners:
+`preproc` prints the full offline plan by default. With `--execute`, it now runs
+the configured anatomy adapters, offline RTPSpy motion-reference creation, and
+PyHySCO AP/PA fieldmap prep. `prepare-fieldmap`, `convert-dicom`,
+`apply-fieldmap`, `mc-volume`, `process-volume`, and `process-existing` dry-run
+by default and run their concrete processing block when `--execute` is added.
+`watch` also dry-runs by default; with `--execute` it starts a watchdog loop for
+incoming DICOM files. `rt` prints the full realtime plan by default and, with
+`--execute`, wraps the same existing-DICOM or online watch runners:
 
 ```bash
 decnef rt --config my_experiment/decnef_config.yml --run 1 --mode existing --execute
@@ -147,15 +148,16 @@ and percentiles using the same reference-stat policy as realtime score z-scoring
 External neuroimaging tools still need to be installed or loaded separately:
 
 - dcm2niix
-- FSL: `mcflirt`, `fslmaths`
+- FSL: `mcflirt`, `flirt`, `fslmaths`
 - ANTs: `antsRegistration`, `antsApplyTransforms`
 - FreeSurfer tools: `mri_binarize`, `mri_synthstrip`, `mri_synthmorph`
-- FastSurfer in its own environment
+- N4: `N4BiasFieldCorrection`
+- FastSurfer: `run_fastsurfer.sh`
 - bash/Linux shell utilities
 
 ## Porting Roadmap
 
-1. Add socket/queue feedback adapters where behavior scripts need them.
-2. Replace remaining script globals with config values.
+1. Finish offline EPI unwarp, EPI-to-T1 registration, and nuisance mask execution.
+2. Add socket/queue feedback adapters where behavior scripts need them.
 3. Broaden tests around real NIfTI fixtures and external-tool dry runs.
 4. Add end-to-end dry-run examples for common experiment types.
