@@ -8,14 +8,23 @@ from .normalization import RTPStyleVoxelNormalizer
 from .paths import RealtimeRunPaths, realtime_run_paths
 from .pipeline import build_realtime_plan, run_realtime
 from .qc import compute_dvars, framewise_displacement, robust_z
+from .session import (
+    DICOMVolume,
+    RealtimeSessionResult,
+    RealtimeSessionRunner,
+    discover_existing_dicoms,
+)
 from .transforms import AnalysisTransformResult, apply_analysis_transform
 from .volume import RealtimeVolumeProcessor, RealtimeVolumeResult, RealtimeVolumeSettings
 
 __all__ = [
     "AnalysisTransformResult",
+    "DICOMVolume",
     "MotionCorrectionResult",
     "RTPStyleVoxelNormalizer",
     "RealtimeRunPaths",
+    "RealtimeSessionResult",
+    "RealtimeSessionRunner",
     "RealtimeVolumeProcessor",
     "RealtimeVolumeResult",
     "RealtimeVolumeSettings",
@@ -24,6 +33,7 @@ __all__ = [
     "build_realtime_plan",
     "compute_dvars",
     "create_motion_corrector",
+    "discover_existing_dicoms",
     "framewise_displacement",
     "motion_correct_volume_to_reference",
     "realtime_run_paths",

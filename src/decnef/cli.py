@@ -17,6 +17,7 @@ from decnef.realtime import (
     RealtimeVolumeProcessor,
     RealtimeVolumeResult,
     RealtimeVolumeSettings,
+    RealtimeSessionRunner,
     apply_fieldmap_file,
     motion_correct_volume_to_reference,
     realtime_run_paths,
@@ -194,6 +195,17 @@ def _print_volume_result(result: RealtimeVolumeResult) -> None:
         print(f"score z:   {result.score_z}")
 
 
+def _print_session_result(result) -> None:
+    print(f"Realtime session run: {result.run}")
+    print(f"volumes: {len(result.volumes)}")
+    for volume in result.volumes:
+        print(
+            f"vol {volume.volume_idx:05d}: "
+            f"raw={volume.raw_nii} mc={volume.mc_nii} "
+            f"score_input={volume.score_input_nii}"
+        )
+
+
 def cmd_process_volume(args: argparse.Namespace) -> int:
     cfg = load_config(args.config)
     if args.volume_idx < 1:
@@ -206,6 +218,24 @@ def cmd_process_volume(args: argparse.Namespace) -> int:
     _print_volume_result(result)
     if not args.execute:
         print("\nDry run only. Add --execute to process the NIfTI volume.")
+    return 0
+
+
+def cmd_process_existing(args: argparse.Namespace) -> int:
+    cfg = load_config(args.config)
+    settings = _volume_settings_from_args(cfg, args)
+    runner = RealtimeSessionRunner(
+        cfg,
+        settings,
+        incoming_dir=args.incoming or cfg.paths.incoming_root,
+    )
+    if args.execute:
+        result = runner.process_existing(limit=args.limit)
+    else:
+        result = runner.dry_run_existing(limit=args.limit)
+    _print_session_result(result)
+    if not args.execute:
+        print("\nDry run only. Add --execute to convert/process existing DICOMs.")
     return 0
 
 
@@ -374,6 +404,29 @@ def build_parser() -> argparse.ArgumentParser:
     proc_vol_p.add_argument("--no-score", action="store_true")
     proc_vol_p.add_argument("--execute", action="store_true", help="Process the NIfTI volume.")
     proc_vol_p.set_defaults(func=cmd_process_volume)
+
+    existing_p = sub.add_parser(
+        "process-existing",
+        help="Process existing DICOMs for one run in scan order.",
+    )
+    _add_config_arg(existing_p)
+    existing_p.add_argument("--run", required=True, help="DICOM run/block id to process.")
+    existing_p.add_argument(
+        "--incoming",
+        type=Path,
+        default=None,
+        help="Override incoming DICOM dir.",
+    )
+    existing_p.add_argument("--limit", type=int, default=None, help="Limit number of scans.")
+    existing_p.add_argument("--analysis-space", choices=["epi", "t1", "mni"], default=None)
+    existing_p.add_argument("--method", choices=["pyhysco", "ants"], default=None)
+    existing_p.add_argument("--device", default=None, help="PyTorch device for PyHySCO apply.")
+    existing_p.add_argument("--decoder-roi-txt", type=Path, default=None)
+    existing_p.add_argument("--enable-original-score", action="store_true")
+    existing_p.add_argument("--enable-motion-regression", action="store_true")
+    existing_p.add_argument("--no-score", action="store_true")
+    existing_p.add_argument("--execute", action="store_true", help="Run conversion and processing.")
+    existing_p.set_defaults(func=cmd_process_existing)
 
     dicom_p = sub.add_parser("convert-dicom", help="Convert one incoming DICOM to raw NIfTI.")
     _add_config_arg(dicom_p)

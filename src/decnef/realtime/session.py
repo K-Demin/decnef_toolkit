@@ -1,0 +1,97 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+from decnef.config import DecnefConfig
+from decnef.io import ParsedDICOMName, parse_dicom_name, prepare_realtime_volume_input
+from decnef.realtime.volume import (
+    RealtimeVolumeProcessor,
+    RealtimeVolumeResult,
+    RealtimeVolumeSettings,
+)
+
+
+@dataclass(frozen=True)
+class DICOMVolume:
+    dicom_path: Path
+    parsed_name: ParsedDICOMName
+
+    @property
+    def volume_idx(self) -> int:
+        return self.parsed_name.scan
+
+
+@dataclass(frozen=True)
+class RealtimeSessionResult:
+    run: str
+    volumes: list[RealtimeVolumeResult]
+
+
+def discover_existing_dicoms(
+    incoming_dir: Path,
+    *,
+    run: str | int | None = None,
+) -> list[DICOMVolume]:
+    run_id = _coerce_run_id(run)
+    volumes: list[DICOMVolume] = []
+    for path in sorted(Path(incoming_dir).glob("*.dcm")):
+        parsed = parse_dicom_name(path.name)
+        if parsed is None:
+            continue
+        if run_id is not None and parsed.run_id != run_id:
+            continue
+        volumes.append(DICOMVolume(dicom_path=path, parsed_name=parsed))
+    return sorted(volumes, key=lambda item: item.parsed_name.scan)
+
+
+class RealtimeSessionRunner:
+    """
+    Process existing DICOM files for one run in scan order.
+
+    This keeps stateful pieces such as RTPSpy volreg, FD, DVARS, normalization,
+    and optional regression alive across volumes.
+    """
+
+    def __init__(
+        self,
+        cfg: DecnefConfig,
+        settings: RealtimeVolumeSettings,
+        *,
+        incoming_dir: Path | None = None,
+    ) -> None:
+        self.cfg = cfg
+        self.settings = settings
+        self.incoming_dir = Path(incoming_dir or cfg.paths.incoming_root)
+        self.processor = RealtimeVolumeProcessor(cfg, settings)
+
+    def discover(self, *, limit: int | None = None) -> list[DICOMVolume]:
+        items = discover_existing_dicoms(self.incoming_dir, run=self.settings.run)
+        return items[:limit] if limit is not None else items
+
+    def dry_run_existing(self, *, limit: int | None = None) -> RealtimeSessionResult:
+        outputs = [
+            self.processor.dry_run_outputs(item.volume_idx)
+            for item in self.discover(limit=limit)
+        ]
+        return RealtimeSessionResult(run=self.settings.run, volumes=outputs)
+
+    def process_existing(self, *, limit: int | None = None) -> RealtimeSessionResult:
+        outputs: list[RealtimeVolumeResult] = []
+        for item in self.discover(limit=limit):
+            prepared = prepare_realtime_volume_input(
+                dicom_path=item.dicom_path,
+                raw_dir=self.processor.paths.raw_dir,
+                volume_idx=item.volume_idx,
+            )
+            outputs.append(self.processor.process_nifti(prepared.raw_nii, item.volume_idx))
+        return RealtimeSessionResult(run=self.settings.run, volumes=outputs)
+
+
+def _coerce_run_id(run: str | int | None) -> int | None:
+    if run is None:
+        return None
+    try:
+        return int(run)
+    except (TypeError, ValueError):
+        return None

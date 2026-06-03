@@ -5,7 +5,12 @@ import numpy as np
 from decnef.config.schema import config_from_mapping
 from decnef.decoder import DecoderScorer
 from decnef.io import parse_dicom_name, prepare_realtime_volume_input
-from decnef.realtime import framewise_displacement, realtime_run_paths, robust_z
+from decnef.realtime import (
+    discover_existing_dicoms,
+    framewise_displacement,
+    realtime_run_paths,
+    robust_z,
+)
 
 
 def _cfg():
@@ -48,6 +53,24 @@ def test_parse_dicom_name_and_dry_run_conversion_path(tmp_path: Path) -> None:
         dry_run=True,
     )
     assert prepared.raw_nii == tmp_path / "raw" / "vol_00003.nii"
+
+
+def test_discover_existing_dicoms_filters_run_and_sorts_scan(tmp_path: Path) -> None:
+    for name in [
+        "001_000004_000003.dcm",
+        "001_000004_000001.dcm",
+        "001_000005_000002.dcm",
+        "notes.txt",
+    ]:
+        (tmp_path / name).touch()
+
+    volumes = discover_existing_dicoms(tmp_path, run="4")
+
+    assert [item.volume_idx for item in volumes] == [1, 3]
+    assert [item.dicom_path.name for item in volumes] == [
+        "001_000004_000001.dcm",
+        "001_000004_000003.dcm",
+    ]
 
 
 def test_framewise_displacement_uses_degree_rotations() -> None:

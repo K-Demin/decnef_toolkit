@@ -64,6 +64,7 @@ Current concrete adapters:
 - `decnef.realtime.fieldmap.apply_fieldmap_file`
 - `decnef.realtime.pyhysco_apply.PreloadedPyHyscoApplier`
 - `decnef.realtime.volume.RealtimeVolumeProcessor`
+- `decnef.realtime.session.RealtimeSessionRunner`
 - `decnef.realtime.transforms.apply_analysis_transform`
 - `decnef.realtime.qc.RealtimeQcState`
 
@@ -100,3 +101,7 @@ The reusable realtime core currently starts from a single-volume NIfTI:
 - optionally transform to `func/<run>/t1` or `func/<run>/mni`
 - score with a decoder NIfTI or ROI_DECODER.txt
 - write `scores.csv` and optional `scores_z.csv`
+
+`RealtimeSessionRunner` keeps one `RealtimeVolumeProcessor` alive across all
+existing DICOMs in a run, so motion, FD, DVARS, normalization, and optional
+regression state persist across volumes.
