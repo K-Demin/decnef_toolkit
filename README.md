@@ -33,7 +33,7 @@ decnef apply-fieldmap --config my_experiment/decnef_config.yml --input mc/vol_00
 decnef mc-volume --config my_experiment/decnef_config.yml --input raw/vol_00001.nii --output mc/vol_00001.nii
 decnef process-volume --config my_experiment/decnef_config.yml --run 001 --input raw/vol_00001.nii --volume-idx 1
 decnef process-existing --config my_experiment/decnef_config.yml --run 1 --reference-scores func/ref/scores.csv --feedback-latest-json feedback/latest.json
-decnef watch --config my_experiment/decnef_config.yml --run 1 --feedback-jsonl feedback/events.jsonl
+decnef watch --config my_experiment/decnef_config.yml --run 1 --feedback-jsonl feedback/events.jsonl --feedback-udp 127.0.0.1:5555
 decnef rt --config my_experiment/decnef_config.yml --run 1 --mode watch
 decnef make-event-schedule --output events.csv --n-trials 20 --baseline-trs 10 --iti-trs 2 --cue-trs 1 --scans-trs 5 --delay-trs 1 --feedback-trs 3
 decnef trial-scores --scores func/1/scores.csv --event-schedule events.csv --output func/1/trial_scores.csv
@@ -99,8 +99,8 @@ Sending / saving realtime feedback score
 
 The packaged `process-existing` runner can convert and process already-present
 DICOM files for one run in scan order. `watch` wraps the same runner for online
-incoming files. Feedback can be written as JSONL events or a latest-score JSON
-snapshot for a display/behavior process to read.
+incoming files. Feedback can be written as JSONL events, a latest-score JSON
+snapshot, or UDP JSON packets for a display/behavior process to read.
 Each executed run also writes `func/<run>/session_metadata.json` with the
 analysis space, fieldmap method, reference files, censor settings, and schedule.
 
@@ -159,6 +159,5 @@ External neuroimaging tools still need to be installed or loaded separately:
 
 ## Porting Roadmap
 
-1. Add socket/queue feedback adapters where behavior scripts need them.
-2. Broaden tests around real NIfTI fixtures and external-tool dry runs.
-3. Add end-to-end dry-run examples for common experiment types.
+1. Broaden tests around real NIfTI fixtures and external-tool dry runs.
+2. Add end-to-end dry-run examples for common experiment types.

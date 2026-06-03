@@ -16,6 +16,7 @@ from decnef.realtime import (
     RealtimeVolumeResult,
     RealtimeVolumeSettings,
     EventSchedule,
+    UdpFeedbackPublisher,
     aggregate_trial_scores,
     build_trial_event_schedule,
     discover_existing_dicoms,
@@ -123,6 +124,36 @@ def test_feedback_payload_and_file_publishers(tmp_path: Path) -> None:
 
     assert json.loads(jsonl.read_text(encoding="utf-8").splitlines()[0])["volume_idx"] == 5
     assert json.loads(latest.read_text(encoding="utf-8"))["score_raw"] == 1.5
+
+
+def test_udp_feedback_publisher_sends_json_payload() -> None:
+    class FakeSocket:
+        def __init__(self):
+            self.sent = []
+            self.closed = False
+
+        def sendto(self, payload, address):
+            self.sent.append((payload, address))
+
+        def close(self):
+            self.closed = True
+
+    fake = FakeSocket()
+    publisher = UdpFeedbackPublisher(
+        "127.0.0.1",
+        5555,
+        socket_factory=lambda family, kind: fake,
+    )
+
+    publisher.publish(_dummy_result(7, event_type="feedback"))
+    publisher.close()
+
+    payload, address = fake.sent[0]
+    decoded = json.loads(payload.decode("utf-8"))
+    assert address == ("127.0.0.1", 5555)
+    assert decoded["volume_idx"] == 7
+    assert decoded["event_type"] == "feedback"
+    assert fake.closed is True
 
 
 def test_reference_score_stats_use_reg_ready_and_skip_first_ready(tmp_path: Path) -> None:
@@ -313,6 +344,8 @@ def test_rt_parser_accepts_existing_and_feedback_args() -> None:
             "events.csv",
             "--feedback-latest-json",
             "feedback/latest.json",
+            "--feedback-udp",
+            "127.0.0.1:5555",
         ]
     )
 
@@ -321,6 +354,7 @@ def test_rt_parser_accepts_existing_and_feedback_args() -> None:
     assert args.limit == 2
     assert args.reference_scores == Path("ref/scores.csv")
     assert args.event_schedule == Path("events.csv")
+    assert args.feedback_udp == "127.0.0.1:5555"
 
 
 def test_trial_scores_parser() -> None:

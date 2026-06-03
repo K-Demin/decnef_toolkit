@@ -10,6 +10,7 @@ from .feedback import (
     JsonlFeedbackPublisher,
     LatestJsonFeedbackPublisher,
     QueueFeedbackPublisher,
+    UdpFeedbackPublisher,
     feedback_payload,
 )
 from .motion import (
@@ -54,6 +55,7 @@ __all__ = [
     "RealtimeVolumeResult",
     "RealtimeVolumeSettings",
     "TrialScore",
+    "UdpFeedbackPublisher",
     "apply_fieldmap_file",
     "apply_analysis_transform",
     "aggregate_trial_scores",

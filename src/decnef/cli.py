@@ -24,6 +24,7 @@ from decnef.realtime import (
     RealtimeVolumeProcessor,
     RealtimeVolumeResult,
     RealtimeVolumeSettings,
+    UdpFeedbackPublisher,
     EventSchedule,
     aggregate_trial_scores,
     apply_fieldmap_file,
@@ -260,9 +261,28 @@ def _publisher_from_args(args: argparse.Namespace):
         publishers.append(JsonlFeedbackPublisher(args.feedback_jsonl))
     if getattr(args, "feedback_latest_json", None) is not None:
         publishers.append(LatestJsonFeedbackPublisher(args.feedback_latest_json))
+    if getattr(args, "feedback_udp", None) is not None:
+        host, port = _parse_feedback_udp(args.feedback_udp)
+        publishers.append(UdpFeedbackPublisher(host, port))
     if not publishers:
         return None
     return CompositeFeedbackPublisher(publishers)
+
+
+def _parse_feedback_udp(value: str) -> tuple[str, int]:
+    if ":" not in value:
+        raise ConfigError("--feedback-udp must be HOST:PORT")
+    host, port_text = value.rsplit(":", 1)
+    host = host.strip()
+    if not host:
+        raise ConfigError("--feedback-udp host cannot be empty")
+    try:
+        port = int(port_text)
+    except ValueError as exc:
+        raise ConfigError("--feedback-udp port must be an integer") from exc
+    if port < 1 or port > 65535:
+        raise ConfigError("--feedback-udp port must be between 1 and 65535")
+    return host, port
 
 
 def _session_runner_from_args(cfg, args: argparse.Namespace) -> RealtimeSessionRunner:
@@ -633,6 +653,7 @@ def build_parser() -> argparse.ArgumentParser:
     existing_p.add_argument("--no-score", action="store_true")
     existing_p.add_argument("--feedback-jsonl", type=Path, default=None)
     existing_p.add_argument("--feedback-latest-json", type=Path, default=None)
+    existing_p.add_argument("--feedback-udp", default=None, help="Send feedback JSON to HOST:PORT.")
     existing_p.add_argument("--execute", action="store_true", help="Run conversion and processing.")
     existing_p.set_defaults(func=cmd_process_existing)
 
@@ -658,6 +679,7 @@ def build_parser() -> argparse.ArgumentParser:
     watch_p.add_argument("--no-score", action="store_true")
     watch_p.add_argument("--feedback-jsonl", type=Path, default=None)
     watch_p.add_argument("--feedback-latest-json", type=Path, default=None)
+    watch_p.add_argument("--feedback-udp", default=None, help="Send feedback JSON to HOST:PORT.")
     watch_p.add_argument("--execute", action="store_true", help="Start online watchdog.")
     watch_p.set_defaults(func=cmd_watch)
 
@@ -699,6 +721,7 @@ def build_parser() -> argparse.ArgumentParser:
     rt_p.add_argument("--no-score", action="store_true")
     rt_p.add_argument("--feedback-jsonl", type=Path, default=None)
     rt_p.add_argument("--feedback-latest-json", type=Path, default=None)
+    rt_p.add_argument("--feedback-udp", default=None, help="Send feedback JSON to HOST:PORT.")
     rt_p.add_argument("--execute", action="store_true", help="Run execution adapters.")
     rt_p.set_defaults(func=cmd_rt)
 

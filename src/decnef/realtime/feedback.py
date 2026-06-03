@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import queue
+import socket
 import time
 from pathlib import Path
 from typing import Protocol
@@ -51,6 +52,20 @@ class QueueFeedbackPublisher:
             self.target_queue.put(feedback_payload(result))
         except queue.Full:
             return
+
+
+class UdpFeedbackPublisher:
+    def __init__(self, host: str, port: int, socket_factory=socket.socket) -> None:
+        self.host = str(host)
+        self.port = int(port)
+        self.socket = socket_factory(socket.AF_INET, socket.SOCK_DGRAM)
+
+    def publish(self, result: RealtimeVolumeResult) -> None:
+        payload = json.dumps(feedback_payload(result), sort_keys=True).encode("utf-8")
+        self.socket.sendto(payload, (self.host, self.port))
+
+    def close(self) -> None:
+        self.socket.close()
 
 
 class JsonlFeedbackPublisher:
