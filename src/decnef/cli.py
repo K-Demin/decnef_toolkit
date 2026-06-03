@@ -7,12 +7,18 @@ from decnef.config import ConfigError, load_config, template_config_text
 from decnef.external import check_external_tools, check_python_packages, format_checks
 from decnef.io import check_configured_data, format_data_checks
 from decnef.pipeline_steps import format_steps
-from decnef.preproc import run_preproc
-from decnef.realtime import run_realtime
+from decnef.preproc import prepare_pyhysco_fieldmap, run_preproc
+from decnef.realtime import apply_fieldmap_file, motion_correct_volume_to_reference, run_realtime
 
 
 def _add_config_arg(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--config", required=True, type=Path, help="Path to DecNef YAML config.")
+
+
+def _require_config_path(value: Path | None, name: str) -> Path:
+    if value is None:
+        raise ConfigError(f"Missing required config path: {name}")
+    return value
 
 
 def cmd_init(args: argparse.Namespace) -> int:
@@ -67,6 +73,74 @@ def cmd_preproc(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_prepare_fieldmap(args: argparse.Namespace) -> int:
+    cfg = load_config(args.config)
+    if cfg.preproc.fieldmap_method != "pyhysco":
+        raise ConfigError("prepare-fieldmap currently supports preproc.fieldmap_method=pyhysco")
+    products = prepare_pyhysco_fieldmap(
+        ap=_require_config_path(cfg.paths.ap, "paths.ap"),
+        pa=_require_config_path(cfg.paths.pa, "paths.pa"),
+        epi_ref=cfg.rt_ref_epi,
+        fmap_dir=cfg.fmap_dir,
+        epi_phase_encoding=cfg.scanner.epi_phase_encoding,
+        pyhysco_src=cfg.paths.pyhysco_src,
+        force=args.force,
+        dry_run=not args.execute,
+    )
+    print("Fieldmap outputs:")
+    print(f"AP MC:    {products.ap_mc}")
+    print(f"PA MC:    {products.pa_mc}")
+    print(f"AP mean:  {products.ap_mean}")
+    print(f"PA mean:  {products.pa_mean}")
+    print(f"PyHySCO:  {products.pyhysco_fieldmap}")
+    if not args.execute:
+        print("\nDry run only. Add --execute to run MCFLIRT, fslmaths, and PyHySCO.")
+    return 0
+
+
+def cmd_apply_fieldmap(args: argparse.Namespace) -> int:
+    cfg = load_config(args.config)
+    method = args.method or cfg.preproc.fieldmap_method
+    out_path = apply_fieldmap_file(
+        method=method,
+        epi_path=args.input,
+        out_path=args.output,
+        fmap_dir=cfg.fmap_dir,
+        epi_phase_encoding=cfg.scanner.epi_phase_encoding,
+        rt_ref_epi=cfg.rt_ref_epi,
+        device=args.device,
+        dry_run=not args.execute,
+    )
+    print(f"Fieldmap-applied EPI: {out_path}")
+    if not args.execute:
+        print("\nDry run only. Add --execute to apply the fieldmap.")
+    return 0
+
+
+def cmd_mc_volume(args: argparse.Namespace) -> int:
+    cfg = load_config(args.config)
+    if args.volume_idx < 1:
+        raise ConfigError("--volume-idx must be 1 or greater")
+    ref_epi = args.ref or cfg.rt_ref_epi
+    if not args.execute:
+        print("Motion correction:")
+        print(f"input:      {args.input}")
+        print(f"reference:  {ref_epi}")
+        print(f"output:     {args.output}")
+        print(f"volume idx: {args.volume_idx}")
+        print("\nDry run only. Add --execute to run RTPSpy volreg.")
+        return 0
+    result = motion_correct_volume_to_reference(
+        ref_epi=ref_epi,
+        raw_nii=args.input,
+        out_nii=args.output,
+        volume_idx=args.volume_idx,
+    )
+    print(f"Motion-corrected EPI: {result.mc_path}")
+    print(f"Motion params: {result.motion}")
+    return 0
+
+
 def cmd_rt(args: argparse.Namespace) -> int:
     cfg = load_config(args.config)
     steps = run_realtime(cfg, dry_run=not args.execute)
@@ -81,7 +155,12 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     init_p = sub.add_parser("init", help="Create a starter config.")
-    init_p.add_argument("path", nargs="?", default=".", help="Folder where config should be created.")
+    init_p.add_argument(
+        "path",
+        nargs="?",
+        default=".",
+        help="Folder where config should be created.",
+    )
     init_p.add_argument("--force", action="store_true", help="Overwrite existing config.")
     init_p.set_defaults(func=cmd_init)
 
@@ -106,6 +185,58 @@ def build_parser() -> argparse.ArgumentParser:
     _add_config_arg(preproc_p)
     preproc_p.add_argument("--execute", action="store_true", help="Run execution adapters.")
     preproc_p.set_defaults(func=cmd_preproc)
+
+    fmap_p = sub.add_parser("prepare-fieldmap", help="Prepare AP/PA fieldmap assets.")
+    _add_config_arg(fmap_p)
+    fmap_p.add_argument(
+        "--execute",
+        action="store_true",
+        help="Run MCFLIRT, fslmaths, and PyHySCO.",
+    )
+    fmap_p.add_argument(
+        "--force",
+        action="store_true",
+        help="Rebuild outputs even if they look current.",
+    )
+    fmap_p.set_defaults(func=cmd_prepare_fieldmap)
+
+    apply_fmap_p = sub.add_parser("apply-fieldmap", help="Apply prepared fieldmap to one EPI file.")
+    _add_config_arg(apply_fmap_p)
+    apply_fmap_p.add_argument(
+        "--input",
+        required=True,
+        type=Path,
+        help="Motion-corrected EPI NIfTI.",
+    )
+    apply_fmap_p.add_argument(
+        "--output",
+        required=True,
+        type=Path,
+        help="Output unwarped EPI NIfTI.",
+    )
+    apply_fmap_p.add_argument("--method", choices=["pyhysco", "ants"], default=None)
+    apply_fmap_p.add_argument("--device", default=None, help="PyTorch device for PyHySCO apply.")
+    apply_fmap_p.add_argument("--execute", action="store_true", help="Apply the fieldmap.")
+    apply_fmap_p.set_defaults(func=cmd_apply_fieldmap)
+
+    mc_p = sub.add_parser("mc-volume", help="Motion-correct one EPI volume to the RT reference.")
+    _add_config_arg(mc_p)
+    mc_p.add_argument("--input", required=True, type=Path, help="Raw incoming EPI NIfTI.")
+    mc_p.add_argument(
+        "--output",
+        required=True,
+        type=Path,
+        help="Output motion-corrected EPI NIfTI.",
+    )
+    mc_p.add_argument("--ref", type=Path, default=None, help="Override RT reference EPI.")
+    mc_p.add_argument(
+        "--volume-idx",
+        type=int,
+        default=1,
+        help="1-based volume index for motion logs.",
+    )
+    mc_p.add_argument("--execute", action="store_true", help="Run RTPSpy volreg.")
+    mc_p.set_defaults(func=cmd_mc_volume)
 
     rt_p = sub.add_parser("rt", help="Run or print realtime processing plan.")
     _add_config_arg(rt_p)

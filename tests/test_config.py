@@ -19,7 +19,9 @@ def test_config_from_mapping_normalizes_phase_encoding() -> None:
         base_dir=Path("/tmp/decnef"),
     )
     assert cfg.scanner.epi_phase_encoding == "PA"
-    assert cfg.rt_ref_epi == Path("/tmp/decnef/derivatives/sub-001/day-01/func/trans/rt_ref_epi.nii")
+    assert cfg.rt_ref_epi == Path(
+        "/tmp/decnef/derivatives/sub-001/day-01/func/trans/rt_ref_epi.nii"
+    )
 
 
 def test_default_pyhysco_fieldmap_path_keeps_legacy_name() -> None:

@@ -1,7 +1,13 @@
 from pathlib import Path
 
 from decnef.config.schema import config_from_mapping
-from decnef.preproc import build_preproc_plan
+from decnef.preproc import (
+    build_preproc_plan,
+    prepare_pyhysco_fieldmap,
+    pyhysco_phase_encoding_direction,
+    pyhysco_polarity,
+)
+from decnef.realtime.fieldmap import resolve_ants_unwarp_inputs
 from decnef.realtime import build_realtime_plan
 
 
@@ -30,3 +36,43 @@ def test_preproc_plan_contains_fieldmap_mc_to_rt_reference() -> None:
 def test_realtime_plan_motion_before_unwarp() -> None:
     names = [step.name for step in build_realtime_plan(_cfg())]
     assert names.index("Realtime motion correction") < names.index("Realtime fieldmap application")
+
+
+def test_pyhysco_phase_encoding_mapping() -> None:
+    assert pyhysco_phase_encoding_direction("AP") == 1
+    assert pyhysco_phase_encoding_direction("PA") == 2
+    assert pyhysco_polarity("AP") == 1
+    assert pyhysco_polarity("PA") == -1
+
+
+def test_prepare_pyhysco_fieldmap_dry_run_keeps_legacy_paths(tmp_path: Path) -> None:
+    products = prepare_pyhysco_fieldmap(
+        ap=tmp_path / "AP.nii.gz",
+        pa=tmp_path / "PA.nii.gz",
+        epi_ref=tmp_path / "func" / "trans" / "rt_ref_epi.nii",
+        fmap_dir=tmp_path / "fmap",
+        epi_phase_encoding="PA",
+        pyhysco_src=tmp_path / "PyHySCO-main" / "src",
+        dry_run=True,
+    )
+    assert products.ap_mc == tmp_path / "fmap" / "AP_mc.nii.gz"
+    assert products.pa_mc == tmp_path / "fmap" / "PA_mc.nii.gz"
+    assert products.ap_mean == tmp_path / "fmap" / "AP_mean.nii"
+    assert products.pa_mean == tmp_path / "fmap" / "PA_mean.nii"
+    assert products.pyhysco_fieldmap == tmp_path / "fmap" / "pyhysco_epi-EstFieldMap.nii"
+
+
+def test_resolve_ants_unwarp_inputs_prefers_epi_aligned_outputs(tmp_path: Path) -> None:
+    fmap_dir = tmp_path / "fmap"
+    fmap_dir.mkdir()
+    warp = fmap_dir / "AP2PA_epi_1InverseWarp.nii"
+    affine = fmap_dir / "AP2PA_epi_0GenericAffine.mat"
+    warp.touch()
+    affine.touch()
+    rt_ref = tmp_path / "func" / "trans" / "rt_ref_epi.nii"
+
+    inputs = resolve_ants_unwarp_inputs(fmap_dir, "PA", rt_ref)
+
+    assert inputs.warp == warp
+    assert inputs.affine == affine
+    assert inputs.reference == rt_ref

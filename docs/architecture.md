@@ -38,6 +38,12 @@ Offline preprocessing produces reusable realtime assets:
 - masks
 - EPI-to-T1/MNI transforms
 
+Current concrete adapters:
+
+- `decnef.preproc.motion.motion_correct_epi_subset_and_make_reference`
+- `decnef.preproc.fieldmap.prepare_pyhysco_fieldmap`
+- `decnef.preproc.fieldmap.motion_correct_fieldmaps_to_reference`
+
 ## Realtime Modules
 
 Realtime modules should operate one volume at a time:
@@ -52,6 +58,12 @@ Realtime modules should operate one volume at a time:
 - score
 - publish feedback
 
+Current concrete adapters:
+
+- `decnef.realtime.motion.motion_correct_volume_to_reference`
+- `decnef.realtime.fieldmap.apply_fieldmap_file`
+- `decnef.realtime.pyhysco_apply.PreloadedPyHyscoApplier`
+
 ## Compatibility
 
 The old DecNef file names should remain supported where possible:
@@ -64,3 +76,12 @@ The old DecNef file names should remain supported where possible:
 - `fmap/pyhysco_epi-EstFieldMap.nii`
 
 Internally we can improve behavior while preserving these paths.
+
+The intended fieldmap/motion logic is:
+
+- Create `func/trans/rt_ref_epi.nii` from motion-corrected distorted EPI.
+- Motion-correct AP and PA series to that same distorted RT reference.
+- Average AP and PA after that correction.
+- Build the PyHySCO fieldmap from those aligned AP/PA means.
+- In realtime, motion-correct each incoming EPI to `rt_ref_epi.nii`.
+- Apply the fieldmap to that motion-corrected incoming EPI.

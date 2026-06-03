@@ -18,6 +18,7 @@ class PathsConfig:
     t1: Path | None = None
     ap: Path | None = None
     pa: Path | None = None
+    pyhysco_src: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -141,6 +142,7 @@ def config_from_mapping(data: dict[str, Any], *, base_dir: Path | None = None) -
         t1=_optional_path(paths_data.get("t1"), base_dir),
         ap=_optional_path(paths_data.get("ap"), base_dir),
         pa=_optional_path(paths_data.get("pa"), base_dir),
+        pyhysco_src=_optional_path(paths_data.get("pyhysco_src"), base_dir),
     )
 
     preproc_data = data.get("preproc", {}) or {}
@@ -180,7 +182,9 @@ def load_config(path: Path) -> DecnefConfig:
     try:
         import yaml
     except ModuleNotFoundError as exc:
-        raise ConfigError("PyYAML is required to read config files. Install with `pip install PyYAML`.") from exc
+        raise ConfigError(
+            "PyYAML is required to read config files. Install with `pip install PyYAML`."
+        ) from exc
 
     path = Path(path)
     with path.open("r", encoding="utf-8") as f:
@@ -202,6 +206,7 @@ paths:
   t1: anat/T1.nii.gz
   ap: fmap/AP.nii.gz
   pa: fmap/PA.nii.gz
+  pyhysco_src: /opt/PyHySCO-main/src
 
 scanner:
   tr: 1.0

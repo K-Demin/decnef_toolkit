@@ -17,4 +17,4 @@ dependencies:
       - -e .
 
 # External tools still need to be installed/loaded separately:
-# dcm2niix, FSL, ANTs, FreeSurfer/SynthStrip/SynthMorph, bash.
+# dcm2niix, FSL mcflirt/fslmaths, ANTs, FreeSurfer/SynthStrip/SynthMorph, bash.

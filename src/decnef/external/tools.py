@@ -25,14 +25,22 @@ EXTERNAL_TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec("dcm2niix", "dcm2niix", "DICOM to NIfTI conversion", ("preproc", "realtime")),
     ToolSpec("FSL MCFLIRT", "mcflirt", "AP/PA and EPI motion correction helper", ("preproc",)),
     ToolSpec("FSL fslmaths", "fslmaths", "Temporal means and image math", ("preproc",)),
-    ToolSpec("FSL FLIRT", "flirt", "Legacy/resampling helpers outside AP/PA fieldmap alignment", ("preproc",)),
-    ToolSpec("FSL fslcpgeom", "fslcpgeom", "Geometry/header copying", ("preproc",)),
     ToolSpec("ANTs registration", "antsRegistration", "EPI-to-T1 registration", ("preproc",)),
-    ToolSpec("ANTs apply", "antsApplyTransforms", "Apply EPI-to-T1/MNI transforms", ("preproc", "realtime")),
+    ToolSpec(
+        "ANTs apply",
+        "antsApplyTransforms",
+        "Apply EPI-to-T1/MNI transforms",
+        ("preproc", "realtime"),
+    ),
     ToolSpec("FreeSurfer binarize", "mri_binarize", "Anatomical masks", ("preproc",)),
     ToolSpec("SynthStrip", "mri_synthstrip", "Brain extraction", ("preproc",)),
     ToolSpec("SynthMorph", "mri_synthmorph", "T1-to-MNI registration", ("preproc",)),
-    ToolSpec("bash", "bash", "Shell wrapper for external neuroimaging tools", ("preproc", "realtime")),
+    ToolSpec(
+        "bash",
+        "bash",
+        "Shell wrapper for external neuroimaging tools",
+        ("preproc", "realtime"),
+    ),
 )
 
 

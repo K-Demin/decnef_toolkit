@@ -3,7 +3,11 @@ from __future__ import annotations
 import numpy as np
 
 
-def dot_product_score(epi_pattern: np.ndarray, target_mvp: np.ndarray, mask: np.ndarray | None = None) -> float:
+def dot_product_score(
+    epi_pattern: np.ndarray,
+    target_mvp: np.ndarray,
+    mask: np.ndarray | None = None,
+) -> float:
     """Score an EPI pattern against a target MVP with a simple dot product."""
     epi = np.asarray(epi_pattern, dtype=np.float32)
     target = np.asarray(target_mvp, dtype=np.float32)

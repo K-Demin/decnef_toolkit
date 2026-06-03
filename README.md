@@ -11,9 +11,11 @@ version gives us:
 - data checks
 - explicit offline/realtime pipeline plans
 - a CLI entry point
+- concrete wrappers for AP/PA fieldmap prep, PyHySCO apply, and RTPSpy-style volume motion correction
 
-Heavy execution is intentionally not enabled yet. The current working scripts
-should be ported into the module boundaries here step by step.
+The full scanner session runner is intentionally not enabled yet. The current
+working scripts should be ported into the module boundaries here step by step,
+while individual processing blocks can already be called and tested.
 
 ## Intended Use
 
@@ -25,11 +27,15 @@ decnef check-env
 decnef check-data --config my_experiment/decnef_config.yml
 decnef inspect --config my_experiment/decnef_config.yml
 decnef preproc --config my_experiment/decnef_config.yml
+decnef prepare-fieldmap --config my_experiment/decnef_config.yml
+decnef apply-fieldmap --config my_experiment/decnef_config.yml --input mc/vol_00001.nii --output unwarped/vol_00001.nii
+decnef mc-volume --config my_experiment/decnef_config.yml --input raw/vol_00001.nii --output mc/vol_00001.nii
 decnef rt --config my_experiment/decnef_config.yml
 ```
 
-`preproc` and `rt` currently print the plan. Execution adapters need to be ported
-from the existing project before `--execute` should be used.
+`preproc` and `rt` currently print the full-session plan. `prepare-fieldmap`,
+`apply-fieldmap`, and `mc-volume` dry-run by default and run their concrete
+processing block when `--execute` is added.
 
 ## Repository Shape
 
@@ -38,8 +44,8 @@ src/decnef/
   config/      config schema, templates, validation
   external/    checks for FSL, ANTs, dcm2niix, FreeSurfer, Python packages
   io/          data/file checks and future DICOM/NIfTI staging
-  preproc/     offline preprocessing plan and future execution
-  realtime/    realtime plan and future execution
+  preproc/     offline preprocessing plan, fieldmap prep, RT reference creation
+  realtime/    realtime plan, PyHySCO apply, single-volume motion correction
   decoder/     decoder scoring helpers
   cli.py       decnef command
 ```
@@ -80,7 +86,7 @@ Sending / saving realtime feedback score
 External neuroimaging tools still need to be installed or loaded separately:
 
 - dcm2niix
-- FSL: `mcflirt`, `fslmaths`, `flirt`, `fslcpgeom`
+- FSL: `mcflirt`, `fslmaths`
 - ANTs: `antsRegistration`, `antsApplyTransforms`
 - FreeSurfer tools: `mri_binarize`, `mri_synthstrip`, `mri_synthmorph`
 - FastSurfer in its own environment
@@ -88,9 +94,9 @@ External neuroimaging tools still need to be installed or loaded separately:
 
 ## Porting Roadmap
 
-1. Port AP/PA fieldmap prep into `decnef.preproc.fieldmap`.
-2. Port RTPSpy motion correction wrappers into `decnef.preproc.motion` and `decnef.realtime.motion`.
-3. Port PyHySCO apply into `decnef.realtime.unwarp`.
+1. Wire DICOM watching / conversion into an experiment runner.
+2. Add session-level orchestration around the ported fieldmap and motion blocks.
+3. Port PyHySCO apply batching / preload policy from the original realtime loop.
 4. Port nuisance regression into `decnef.realtime.nuisance`.
 5. Port spatial transform code into `decnef.realtime.transforms`.
 6. Replace script globals with config values.

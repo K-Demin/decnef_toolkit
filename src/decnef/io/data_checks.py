@@ -18,7 +18,12 @@ def check_configured_data(cfg: DecnefConfig) -> list[DataCheck]:
     checks = [
         DataCheck("data_root", cfg.paths.data_root, cfg.paths.data_root.exists()),
         DataCheck("incoming_root", cfg.paths.incoming_root, cfg.paths.incoming_root.exists()),
-        DataCheck("output_root", cfg.paths.output_root, cfg.paths.output_root.exists(), required=False),
+        DataCheck(
+            "output_root",
+            cfg.paths.output_root,
+            cfg.paths.output_root.exists(),
+            required=False,
+        ),
         DataCheck("decoder", cfg.paths.decoder, cfg.paths.decoder.exists()),
     ]
     if cfg.paths.t1 is not None:

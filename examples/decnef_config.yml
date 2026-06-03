@@ -9,6 +9,7 @@ paths:
   t1: anat/T1.nii.gz
   ap: fmap/AP.nii.gz
   pa: fmap/PA.nii.gz
+  pyhysco_src: /opt/PyHySCO-main/src
 
 scanner:
   tr: 1.0
