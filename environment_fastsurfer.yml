@@ -1,0 +1,8 @@
+name: decnef-fastsurfer
+channels:
+  - conda-forge
+dependencies:
+  - python=3.9
+
+# Install FastSurfer according to its upstream instructions.
+# This file is only a placeholder so users know it is a separate environment.

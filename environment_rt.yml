@@ -1,0 +1,20 @@
+name: decnef-rt
+channels:
+  - conda-forge
+  - pytorch
+dependencies:
+  - python=3.9
+  - numpy
+  - scipy
+  - nibabel
+  - nilearn
+  - matplotlib
+  - pyyaml
+  - watchdog
+  - pytorch
+  - pip
+  - pip:
+      - -e .
+
+# External tools still need to be installed/loaded separately:
+# dcm2niix, FSL, ANTs, FreeSurfer/SynthStrip/SynthMorph, bash.

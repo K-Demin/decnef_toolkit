@@ -1,0 +1,13 @@
+name: decnef-behavior
+channels:
+  - conda-forge
+dependencies:
+  - python=3.9
+  - numpy
+  - scipy
+  - pyyaml
+  - pip
+  - pip:
+      - psychopy
+
+# Use this on the display/behavior computer if it does not share the RT env.

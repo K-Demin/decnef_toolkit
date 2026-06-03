@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "decnef"
+version = "0.1.0"
+description = "Config-driven realtime DecNef fMRI preprocessing and feedback toolkit."
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+  "numpy",
+  "scipy",
+  "nibabel",
+  "nilearn",
+  "torch",
+  "matplotlib",
+  "watchdog",
+  "PyYAML",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+behavior = ["psychopy"]
+
+[project.scripts]
+decnef = "decnef.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
