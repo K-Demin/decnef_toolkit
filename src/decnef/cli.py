@@ -186,6 +186,8 @@ def _volume_settings_from_args(cfg, args: argparse.Namespace) -> RealtimeVolumeS
         dvars_threshold=cfg.realtime.dvars_threshold,
         dvars_warmup=cfg.realtime.dvars_warmup,
         pyhysco_device=args.device,
+        use_preloaded_pyhysco=cfg.realtime.use_preloaded_pyhysco,
+        save_intermediate_unwarped=cfg.realtime.save_intermediate_unwarped,
     )
 
 
@@ -198,6 +200,15 @@ def _publisher_from_args(args: argparse.Namespace):
     if not publishers:
         return None
     return CompositeFeedbackPublisher(publishers)
+
+
+def _session_runner_from_args(cfg, args: argparse.Namespace) -> RealtimeSessionRunner:
+    return RealtimeSessionRunner(
+        cfg,
+        _volume_settings_from_args(cfg, args),
+        incoming_dir=args.incoming or cfg.paths.incoming_root,
+        publisher=_publisher_from_args(args),
+    )
 
 
 def _print_volume_result(result: RealtimeVolumeResult) -> None:
@@ -247,13 +258,7 @@ def cmd_process_volume(args: argparse.Namespace) -> int:
 
 def cmd_process_existing(args: argparse.Namespace) -> int:
     cfg = load_config(args.config)
-    settings = _volume_settings_from_args(cfg, args)
-    runner = RealtimeSessionRunner(
-        cfg,
-        settings,
-        incoming_dir=args.incoming or cfg.paths.incoming_root,
-        publisher=_publisher_from_args(args),
-    )
+    runner = _session_runner_from_args(cfg, args)
     if args.execute:
         result = runner.process_existing(limit=args.limit)
     else:
@@ -266,13 +271,8 @@ def cmd_process_existing(args: argparse.Namespace) -> int:
 
 def cmd_watch(args: argparse.Namespace) -> int:
     cfg = load_config(args.config)
-    settings = _volume_settings_from_args(cfg, args)
-    runner = RealtimeSessionRunner(
-        cfg,
-        settings,
-        incoming_dir=args.incoming or cfg.paths.incoming_root,
-        publisher=_publisher_from_args(args),
-    )
+    runner = _session_runner_from_args(cfg, args)
+    settings = runner.settings
     online = RealtimeOnlineRunner(runner, start_scan=args.start_scan)
     if not args.execute:
         count = online.enqueue_existing(limit=args.limit_existing)
@@ -348,10 +348,30 @@ def cmd_convert_dicom(args: argparse.Namespace) -> int:
 
 def cmd_rt(args: argparse.Namespace) -> int:
     cfg = load_config(args.config)
-    steps = run_realtime(cfg, dry_run=not args.execute)
+    steps = run_realtime(cfg, dry_run=True)
     print(format_steps(steps))
     if not args.execute:
-        print("\nDry run only. Execution adapters are not enabled in this scaffold.")
+        print("\nDry run only. Add --execute to process existing DICOMs or start watching.")
+        return 0
+
+    if args.run is None:
+        raise ConfigError("--run is required with rt --execute")
+
+    runner = _session_runner_from_args(cfg, args)
+    if args.mode == "existing":
+        result = runner.process_existing(limit=args.limit)
+        print()
+        _print_session_result(result)
+        return 0
+
+    online = RealtimeOnlineRunner(runner, start_scan=args.start_scan)
+    print()
+    print(f"Watching {runner.incoming_dir} for run {runner.settings.run}. Press Ctrl+C to stop.")
+    online.watch_forever(
+        poll_interval_s=args.poll_interval,
+        process_existing_first=args.process_existing_first,
+        limit_existing=args.limit,
+    )
     return 0
 
 
@@ -527,6 +547,28 @@ def build_parser() -> argparse.ArgumentParser:
 
     rt_p = sub.add_parser("rt", help="Run or print realtime processing plan.")
     _add_config_arg(rt_p)
+    rt_p.add_argument(
+        "--mode",
+        choices=["watch", "existing"],
+        default="watch",
+        help="Run online watching or process existing DICOMs once.",
+    )
+    rt_p.add_argument("--run", default=None, help="DICOM run/block id to process.")
+    rt_p.add_argument("--incoming", type=Path, default=None, help="Override incoming DICOM dir.")
+    rt_p.add_argument("--limit", type=int, default=None, help="Limit existing scans.")
+    rt_p.add_argument("--start-scan", type=int, default=1, help="First expected scan number.")
+    rt_p.add_argument("--process-existing-first", action="store_true")
+    rt_p.add_argument("--poll-interval", type=float, default=0.1)
+    rt_p.add_argument("--analysis-space", choices=["epi", "t1", "mni"], default=None)
+    rt_p.add_argument("--method", choices=["pyhysco", "ants"], default=None)
+    rt_p.add_argument("--device", default=None, help="PyTorch device for PyHySCO apply.")
+    rt_p.add_argument("--decoder-roi-txt", type=Path, default=None)
+    rt_p.add_argument("--reference-scores", type=Path, default=None)
+    rt_p.add_argument("--enable-original-score", action="store_true")
+    rt_p.add_argument("--enable-motion-regression", action="store_true")
+    rt_p.add_argument("--no-score", action="store_true")
+    rt_p.add_argument("--feedback-jsonl", type=Path, default=None)
+    rt_p.add_argument("--feedback-latest-json", type=Path, default=None)
     rt_p.add_argument("--execute", action="store_true", help="Run execution adapters.")
     rt_p.set_defaults(func=cmd_rt)
 

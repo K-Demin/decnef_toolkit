@@ -13,10 +13,7 @@ version gives us:
 - a CLI entry point
 - concrete wrappers for AP/PA fieldmap prep, PyHySCO apply, and RTPSpy-style volume motion correction
 - a reusable per-volume realtime processor for NIfTI inputs
-
-The full scanner session runner is intentionally not enabled yet. The current
-working scripts should be ported into the module boundaries here step by step,
-while individual processing blocks can already be called and tested.
+- existing-DICOM and online-watch runners that keep realtime state across volumes
 
 ## Intended Use
 
@@ -35,14 +32,21 @@ decnef mc-volume --config my_experiment/decnef_config.yml --input raw/vol_00001.
 decnef process-volume --config my_experiment/decnef_config.yml --run 001 --input raw/vol_00001.nii --volume-idx 1
 decnef process-existing --config my_experiment/decnef_config.yml --run 1 --reference-scores func/ref/scores.csv --feedback-latest-json feedback/latest.json
 decnef watch --config my_experiment/decnef_config.yml --run 1 --feedback-jsonl feedback/events.jsonl
-decnef rt --config my_experiment/decnef_config.yml
+decnef rt --config my_experiment/decnef_config.yml --run 1 --mode watch
 ```
 
-`preproc` and `rt` currently print the full-session plan. `prepare-fieldmap`,
+`preproc` currently prints the full offline plan. `prepare-fieldmap`,
 `convert-dicom`, `apply-fieldmap`, `mc-volume`, `process-volume`, and
 `process-existing` dry-run by default and run their concrete processing block
 when `--execute` is added. `watch` also dry-runs by default; with `--execute` it
-starts a watchdog loop for incoming DICOM files.
+starts a watchdog loop for incoming DICOM files. `rt` prints the full realtime
+plan by default and, with `--execute`, wraps the same existing-DICOM or online
+watch runners:
+
+```bash
+decnef rt --config my_experiment/decnef_config.yml --run 1 --mode existing --execute
+decnef rt --config my_experiment/decnef_config.yml --run 1 --mode watch --execute
+```
 
 ## Repository Shape
 
@@ -91,6 +95,13 @@ DICOM files for one run in scan order. `watch` wraps the same runner for online
 incoming files. Feedback can be written as JSONL events or a latest-score JSON
 snapshot for a display/behavior process to read.
 
+For PyHySCO, realtime processing preloads the fixed reference geometry and
+fieldmap once per run by default (`realtime.use_preloaded_pyhysco: true`). Each
+new volume still follows the same logic: motion-correct to `rt_ref_epi.nii`,
+apply the prepared fieldmap to that motion-corrected EPI, then regress/normalize
+and score. Default output keeps the old-compatible unwarped files under
+`func/<run>/unwarped/`.
+
 `--reference-scores` points to a previous `scores.csv` and enables writing
 `scores_z.csv`. When `reg_ready` is available, the package uses ready scores and
 skips the first ready sample, matching the current script policy.
@@ -110,8 +121,7 @@ External neuroimaging tools still need to be installed or loaded separately:
 
 ## Porting Roadmap
 
-1. Port PyHySCO apply batching / preload policy from the original realtime loop.
-2. Add socket/queue feedback adapters where behavior scripts need them.
-3. Replace remaining script globals with config values.
-4. Broaden tests around real NIfTI fixtures and external-tool dry runs.
-5. Enable full-session `rt --execute`.
+1. Add socket/queue feedback adapters where behavior scripts need them.
+2. Replace remaining script globals with config values.
+3. Broaden tests around real NIfTI fixtures and external-tool dry runs.
+4. Add experiment event metadata so score rows can be labeled by block/trial state.

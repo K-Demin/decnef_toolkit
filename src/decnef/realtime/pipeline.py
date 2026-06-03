@@ -79,10 +79,9 @@ def build_realtime_plan(cfg: DecnefConfig) -> list[PipelineStep]:
 
 
 def run_realtime(cfg: DecnefConfig, *, dry_run: bool = True) -> list[PipelineStep]:
-    steps = build_realtime_plan(cfg)
-    if dry_run:
-        return steps
-    raise NotImplementedError(
-        "Realtime execution is intentionally not wired in this scaffold yet. "
-        "Port watcher, motion correction, unwarp, nuisance, and scoring modules first."
-    )
+    """Return the realtime plan.
+
+    Execution lives in RealtimeSessionRunner / RealtimeOnlineRunner because it
+    needs run id, incoming folder, feedback adapters, and stateful volume objects.
+    """
+    return build_realtime_plan(cfg)

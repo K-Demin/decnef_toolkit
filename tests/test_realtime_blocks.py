@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
+from decnef.cli import build_parser
 from decnef.config.schema import config_from_mapping
 from decnef.decoder import DecoderScorer
 from decnef.io import parse_dicom_name, prepare_realtime_volume_input
@@ -198,3 +199,28 @@ def test_decoder_scorer_reads_roi_txt(tmp_path: Path) -> None:
     volume[1, 0, 0] = 3.0
 
     assert scorer.score_from_array(volume) == 6.0
+
+
+def test_rt_parser_accepts_existing_and_feedback_args() -> None:
+    args = build_parser().parse_args(
+        [
+            "rt",
+            "--config",
+            "decnef_config.yml",
+            "--run",
+            "4",
+            "--mode",
+            "existing",
+            "--limit",
+            "2",
+            "--reference-scores",
+            "ref/scores.csv",
+            "--feedback-latest-json",
+            "feedback/latest.json",
+        ]
+    )
+
+    assert args.mode == "existing"
+    assert args.run == "4"
+    assert args.limit == 2
+    assert args.reference_scores == Path("ref/scores.csv")

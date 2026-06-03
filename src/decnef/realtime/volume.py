@@ -9,7 +9,8 @@ import numpy as np
 
 from decnef.config import DecnefConfig
 from decnef.decoder import DecoderScorer
-from decnef.realtime.fieldmap import apply_fieldmap_file
+from decnef.preproc.fieldmap import pyhysco_phase_encoding_direction, pyhysco_polarity
+from decnef.realtime.fieldmap import apply_fieldmap_file, resolve_pyhysco_fieldmap
 from decnef.realtime.motion import (
     create_motion_corrector,
     motion_correct_volume_to_reference,
@@ -17,6 +18,7 @@ from decnef.realtime.motion import (
 from decnef.realtime.normalization import RTPStyleVoxelNormalizer
 from decnef.realtime.nuisance import MotionRegressor
 from decnef.realtime.paths import RealtimeRunPaths, realtime_run_paths
+from decnef.realtime.pyhysco_apply import PreloadedPyHyscoApplier
 from decnef.realtime.qc import (
     RealtimeQcState,
     append_regression_status,
@@ -51,6 +53,8 @@ class RealtimeVolumeSettings:
     dvars_warmup: int = 20
     censor_plus1: bool = True
     pyhysco_device: str | None = None
+    use_preloaded_pyhysco: bool = True
+    save_intermediate_unwarped: bool = True
 
 
 @dataclass(frozen=True)
@@ -87,6 +91,7 @@ class RealtimeVolumeProcessor:
         self._motion_regressor: MotionRegressor | None = None
         self._scorer: DecoderScorer | None = None
         self._dvars_mask = None
+        self._pyhysco_applier: PreloadedPyHyscoApplier | None = None
 
     def dry_run_outputs(self, volume_idx: int) -> RealtimeVolumeResult:
         score_input = self._score_output_path(volume_idx)
@@ -115,7 +120,7 @@ class RealtimeVolumeProcessor:
             volreg=self._volreg,
         )
         mc_img = nib.load(str(mc_nii))
-        mc_data = np.asarray(mc_img.dataobj, dtype=np.float32)
+        mc_data = self._single_volume_data(np.asarray(mc_img.dataobj, dtype=np.float32))
         fd, fd_censor, dvars_censor = self._qc_state.update(
             volume_idx=volume_idx,
             motion_vec=np.asarray(motion_result.motion, dtype=float),
@@ -124,17 +129,12 @@ class RealtimeVolumeProcessor:
         )
 
         unwarped_nii = self.paths.unwarped_volume(volume_idx)
-        apply_fieldmap_file(
-            method=self.settings.fieldmap_method or self.cfg.preproc.fieldmap_method,
-            epi_path=mc_nii,
-            out_path=unwarped_nii,
-            fmap_dir=self.cfg.fmap_dir,
-            epi_phase_encoding=self.cfg.scanner.epi_phase_encoding,
-            rt_ref_epi=self.cfg.rt_ref_epi,
-            device=self.settings.pyhysco_device,
+        unwarped_img, unwarped_data = self._apply_fieldmap_to_mc(
+            mc_nii=mc_nii,
+            mc_img=mc_img,
+            mc_data=mc_data,
+            out_nii=unwarped_nii,
         )
-        unwarped_img = nib.load(str(unwarped_nii))
-        unwarped_data = np.asarray(unwarped_img.dataobj, dtype=np.float32)
 
         reg_nii, reg_ready = self._regress_or_normalize(
             unwarped_img=unwarped_img,
@@ -213,6 +213,16 @@ class RealtimeVolumeProcessor:
                 roi_txt=self.settings.decoder_roi_txt,
                 n_baseline=self.settings.norm_ref_volumes,
             )
+        if self._use_preloaded_pyhysco():
+            self._pyhysco_applier = PreloadedPyHyscoApplier(
+                prototype_vol_path=self.cfg.rt_ref_epi,
+                fieldmap_path=resolve_pyhysco_fieldmap(self.cfg.fmap_dir),
+                phase_encoding_direction=pyhysco_phase_encoding_direction(
+                    self.cfg.scanner.epi_phase_encoding
+                ),
+                polarity=pyhysco_polarity(self.cfg.scanner.epi_phase_encoding),
+                device=self.settings.pyhysco_device,
+            )
 
     def _stage_raw(self, input_nii: Path, volume_idx: int) -> Path:
         raw_nii = self.paths.raw_volume(volume_idx)
@@ -253,6 +263,45 @@ class RealtimeVolumeProcessor:
             reg_ready = True
         nib.save(nib.Nifti1Image(cleaned, unwarped_img.affine, unwarped_img.header), str(reg_nii))
         return reg_nii, reg_ready
+
+    def _apply_fieldmap_to_mc(
+        self,
+        *,
+        mc_nii: Path,
+        mc_img,
+        mc_data: np.ndarray,
+        out_nii: Path,
+    ):
+        import nibabel as nib
+
+        if self._pyhysco_applier is not None:
+            unwarped_data = self._pyhysco_applier.apply_volume(mc_data).astype(np.float32)
+            unwarped_img = nib.Nifti1Image(unwarped_data, mc_img.affine, mc_img.header.copy())
+            if self.settings.save_intermediate_unwarped or self.settings.enable_original_score:
+                out_nii.parent.mkdir(parents=True, exist_ok=True)
+                nib.save(unwarped_img, str(out_nii))
+            return unwarped_img, unwarped_data
+
+        apply_fieldmap_file(
+            method=self._fieldmap_method(),
+            epi_path=mc_nii,
+            out_path=out_nii,
+            fmap_dir=self.cfg.fmap_dir,
+            epi_phase_encoding=self.cfg.scanner.epi_phase_encoding,
+            rt_ref_epi=self.cfg.rt_ref_epi,
+            device=self.settings.pyhysco_device,
+        )
+        unwarped_img = nib.load(str(out_nii))
+        unwarped_data = self._single_volume_data(
+            np.asarray(unwarped_img.dataobj, dtype=np.float32)
+        )
+        return unwarped_img, unwarped_data
+
+    def _fieldmap_method(self) -> str:
+        return (self.settings.fieldmap_method or self.cfg.preproc.fieldmap_method).lower()
+
+    def _use_preloaded_pyhysco(self) -> bool:
+        return self.settings.use_preloaded_pyhysco and self._fieldmap_method() == "pyhysco"
 
     def _transform_for_scoring(
         self,
@@ -364,3 +413,9 @@ class RealtimeVolumeProcessor:
         import nibabel as nib
 
         return np.asarray(nib.load(str(path)).dataobj) > 0.5
+
+    @staticmethod
+    def _single_volume_data(data: np.ndarray) -> np.ndarray:
+        if data.ndim == 4 and data.shape[-1] == 1:
+            return data[..., 0]
+        return data
