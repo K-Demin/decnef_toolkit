@@ -24,6 +24,7 @@ from .session import (
     discover_existing_dicoms,
 )
 from .transforms import AnalysisTransformResult, apply_analysis_transform
+from .trials import TrialScore, aggregate_trial_scores, write_trial_scores
 from .volume import RealtimeVolumeProcessor, RealtimeVolumeResult, RealtimeVolumeSettings
 from .watch import OnlineDrainResult, RealtimeOnlineRunner
 
@@ -46,8 +47,10 @@ __all__ = [
     "RealtimeVolumeProcessor",
     "RealtimeVolumeResult",
     "RealtimeVolumeSettings",
+    "TrialScore",
     "apply_fieldmap_file",
     "apply_analysis_transform",
+    "aggregate_trial_scores",
     "build_realtime_plan",
     "compute_dvars",
     "create_motion_corrector",
@@ -61,4 +64,5 @@ __all__ = [
     "resolve_pyhysco_fieldmap",
     "robust_z",
     "run_realtime",
+    "write_trial_scores",
 ]

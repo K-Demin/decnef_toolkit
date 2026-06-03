@@ -14,12 +14,14 @@ from decnef.realtime import (
     RealtimeOnlineRunner,
     RealtimeVolumeResult,
     EventSchedule,
+    aggregate_trial_scores,
     discover_existing_dicoms,
     feedback_payload,
     framewise_displacement,
     load_reference_score_stats,
     realtime_run_paths,
     robust_z,
+    write_trial_scores,
 )
 
 
@@ -198,6 +200,39 @@ def test_event_schedule_reads_csv_and_json(tmp_path: Path) -> None:
     assert json_schedule.event_type_for_volume(20) == "feedback"
 
 
+def test_trial_score_aggregation_uses_scans_windows_and_reg_ready(tmp_path: Path) -> None:
+    scores = tmp_path / "scores.csv"
+    scores.write_text(
+        "\n".join(
+            [
+                "volume_idx,timestamp,score_raw,score_original,reg_ready,event_type",
+                "14,0,10,,1,scans",
+                "15,0,20,,0,scans",
+                "16,0,30,,1,scans",
+                "24,0,50,,1,scans",
+                "25,0,70,,1,scans",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    schedule = EventSchedule.from_path(_write_events(tmp_path))
+    rows = aggregate_trial_scores(
+        scores_csv=scores,
+        event_schedule=schedule,
+        reference_stats={"mean": 40.0, "std": 10.0},
+    )
+    out_csv = tmp_path / "trial_scores.csv"
+    write_trial_scores(out_csv, rows)
+
+    assert len(rows) == 2
+    assert rows[0].trial == "1"
+    assert rows[0].n_scores_used == 2
+    assert np.isclose(rows[0].trial_score_raw, 20.0)
+    assert np.isclose(rows[0].trial_score_z, -2.0)
+    assert rows[1].trial_score_raw == 60.0
+    assert out_csv.exists()
+
+
 def test_framewise_displacement_uses_degree_rotations() -> None:
     motion = np.array([1.0, 2.0, 3.0, 1.0, 0.0, 0.0])
     fd, delta = framewise_displacement(motion, np.zeros(6), radius_mm=50.0)
@@ -259,3 +294,39 @@ def test_rt_parser_accepts_existing_and_feedback_args() -> None:
     assert args.limit == 2
     assert args.reference_scores == Path("ref/scores.csv")
     assert args.event_schedule == Path("events.csv")
+
+
+def test_trial_scores_parser() -> None:
+    args = build_parser().parse_args(
+        [
+            "trial-scores",
+            "--scores",
+            "func/1/scores.csv",
+            "--event-schedule",
+            "events.csv",
+            "--output",
+            "func/1/trial_scores.csv",
+            "--event-type",
+            "scans",
+            "--event-type",
+            "feedback",
+        ]
+    )
+
+    assert args.scores == Path("func/1/scores.csv")
+    assert args.event_type == ["scans", "feedback"]
+
+
+def _write_events(tmp_path: Path) -> Path:
+    path = tmp_path / "events.csv"
+    path.write_text(
+        "\n".join(
+            [
+                "start_volume,end_volume,event_type,trial",
+                "14,16,scans,1",
+                "24,25,scans,2",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    return path

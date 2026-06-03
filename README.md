@@ -33,6 +33,7 @@ decnef process-volume --config my_experiment/decnef_config.yml --run 001 --input
 decnef process-existing --config my_experiment/decnef_config.yml --run 1 --reference-scores func/ref/scores.csv --feedback-latest-json feedback/latest.json
 decnef watch --config my_experiment/decnef_config.yml --run 1 --feedback-jsonl feedback/events.jsonl
 decnef rt --config my_experiment/decnef_config.yml --run 1 --mode watch
+decnef trial-scores --scores func/1/scores.csv --event-schedule events.csv --output func/1/trial_scores.csv
 ```
 
 `preproc` currently prints the full offline plan. `prepare-fieldmap`,
@@ -117,6 +118,11 @@ start_volume,end_volume,event_type,trial
 19,21,feedback,1
 ```
 
+After a run, `trial-scores` can average the selected event windows per trial.
+By default it averages `event_type=scans` rows and uses only `reg_ready=1`
+scores when that column exists. Add `--reference-scores` to write trial z-scores
+and percentiles using the same reference-stat policy as realtime score z-scoring.
+
 ## Environments
 
 `environment_rt.yml` is the main Python environment.
@@ -135,4 +141,4 @@ External neuroimaging tools still need to be installed or loaded separately:
 1. Add socket/queue feedback adapters where behavior scripts need them.
 2. Replace remaining script globals with config values.
 3. Broaden tests around real NIfTI fixtures and external-tool dry runs.
-4. Add trial-score aggregation helpers for NF-style feedback windows.
+4. Add built-in schedule generation from common NF timing parameters.

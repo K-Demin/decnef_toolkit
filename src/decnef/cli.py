@@ -23,11 +23,13 @@ from decnef.realtime import (
     RealtimeVolumeResult,
     RealtimeVolumeSettings,
     EventSchedule,
+    aggregate_trial_scores,
     apply_fieldmap_file,
     load_reference_score_stats,
     motion_correct_volume_to_reference,
     realtime_run_paths,
     run_realtime,
+    write_trial_scores,
 )
 
 
@@ -385,6 +387,23 @@ def cmd_rt(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_trial_scores(args: argparse.Namespace) -> int:
+    reference_stats = None
+    if args.reference_scores is not None:
+        reference_stats = load_reference_score_stats(args.reference_scores)
+    rows = aggregate_trial_scores(
+        scores_csv=args.scores,
+        event_schedule=EventSchedule.from_path(args.event_schedule),
+        event_types=tuple(args.event_type or ["scans"]),
+        score_column=args.score_column,
+        reference_stats=reference_stats,
+        require_reg_ready=not args.include_not_ready,
+    )
+    write_trial_scores(args.output, rows)
+    print(f"Wrote {len(rows)} trial scores to {args.output}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="decnef", description="DecNef realtime fMRI toolkit")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -585,6 +604,30 @@ def build_parser() -> argparse.ArgumentParser:
     rt_p.add_argument("--feedback-latest-json", type=Path, default=None)
     rt_p.add_argument("--execute", action="store_true", help="Run execution adapters.")
     rt_p.set_defaults(func=cmd_rt)
+
+    trial_p = sub.add_parser("trial-scores", help="Aggregate per-volume scores by trial.")
+    trial_p.add_argument("--scores", required=True, type=Path, help="Run scores.csv path.")
+    trial_p.add_argument(
+        "--event-schedule",
+        required=True,
+        type=Path,
+        help="CSV/JSON schedule with trial windows.",
+    )
+    trial_p.add_argument("--output", required=True, type=Path, help="Output trial_scores.csv.")
+    trial_p.add_argument(
+        "--event-type",
+        action="append",
+        default=None,
+        help="Event type to average; repeat to combine types.",
+    )
+    trial_p.add_argument("--score-column", default="score_raw")
+    trial_p.add_argument("--reference-scores", type=Path, default=None)
+    trial_p.add_argument(
+        "--include-not-ready",
+        action="store_true",
+        help="Use score rows even when reg_ready is false or missing.",
+    )
+    trial_p.set_defaults(func=cmd_trial_scores)
 
     return parser
 
