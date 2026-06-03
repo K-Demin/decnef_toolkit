@@ -164,4 +164,5 @@ External neuroimaging tools still need to be installed or loaded separately:
 
 ## Porting Roadmap
 
-1. Broaden tests around real NIfTI fixtures and external-tool dry runs.
+1. Run the fixture tests in a full neuroimaging environment and add larger
+   end-to-end data checks when sample data can be shared.
