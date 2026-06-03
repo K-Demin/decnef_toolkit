@@ -5,7 +5,12 @@ from pathlib import Path
 
 from decnef.config import ConfigError, load_config, template_config_text
 from decnef.external import check_external_tools, check_python_packages, format_checks
-from decnef.io import check_configured_data, format_data_checks
+from decnef.io import (
+    check_configured_data,
+    format_data_checks,
+    parse_dicom_name,
+    prepare_realtime_volume_input,
+)
 from decnef.pipeline_steps import format_steps
 from decnef.preproc import prepare_pyhysco_fieldmap, run_preproc
 from decnef.realtime import (
@@ -14,6 +19,7 @@ from decnef.realtime import (
     RealtimeVolumeSettings,
     apply_fieldmap_file,
     motion_correct_volume_to_reference,
+    realtime_run_paths,
     run_realtime,
 )
 
@@ -203,6 +209,57 @@ def cmd_process_volume(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_convert_dicom(args: argparse.Namespace) -> int:
+    cfg = load_config(args.config)
+    parsed = parse_dicom_name(args.input.name)
+    if args.run is None:
+        if parsed is None:
+            raise ConfigError("--run is required when the DICOM name is not parseable")
+        run = str(parsed.run_id)
+    else:
+        run = args.run
+
+    if args.volume_idx is None:
+        if parsed is None:
+            raise ConfigError("--volume-idx is required when the DICOM name is not parseable")
+        volume_idx = parsed.scan
+    else:
+        volume_idx = args.volume_idx
+    if volume_idx < 1:
+        raise ConfigError("--volume-idx must be 1 or greater")
+
+    if parsed is not None:
+        try:
+            requested_run = int(run)
+        except ValueError:
+            requested_run = None
+        if requested_run is not None and parsed.run_id != requested_run:
+            raise ConfigError(
+                f"DICOM run_id={parsed.run_id} does not match requested --run {run}"
+            )
+
+    paths = realtime_run_paths(cfg, run)
+    prepared = prepare_realtime_volume_input(
+        dicom_path=args.input,
+        raw_dir=paths.raw_dir,
+        volume_idx=volume_idx,
+        dry_run=not args.execute,
+    )
+    print("DICOM conversion:")
+    print(f"dicom:     {args.input}")
+    if prepared.parsed_name is not None:
+        print(
+            "parsed:    "
+            f"series={prepared.parsed_name.series_id} "
+            f"run={prepared.parsed_name.run_id} "
+            f"scan={prepared.parsed_name.scan}"
+        )
+    print(f"raw NIfTI: {prepared.raw_nii}")
+    if not args.execute:
+        print("\nDry run only. Add --execute to run dcm2niix.")
+    return 0
+
+
 def cmd_rt(args: argparse.Namespace) -> int:
     cfg = load_config(args.config)
     steps = run_realtime(cfg, dry_run=not args.execute)
@@ -317,6 +374,19 @@ def build_parser() -> argparse.ArgumentParser:
     proc_vol_p.add_argument("--no-score", action="store_true")
     proc_vol_p.add_argument("--execute", action="store_true", help="Process the NIfTI volume.")
     proc_vol_p.set_defaults(func=cmd_process_volume)
+
+    dicom_p = sub.add_parser("convert-dicom", help="Convert one incoming DICOM to raw NIfTI.")
+    _add_config_arg(dicom_p)
+    dicom_p.add_argument("--input", required=True, type=Path, help="Incoming DICOM path.")
+    dicom_p.add_argument("--run", default=None, help="Run folder under func/.")
+    dicom_p.add_argument(
+        "--volume-idx",
+        type=int,
+        default=None,
+        help="1-based volume index; defaults to parsed DICOM scan.",
+    )
+    dicom_p.add_argument("--execute", action="store_true", help="Run dcm2niix.")
+    dicom_p.set_defaults(func=cmd_convert_dicom)
 
     rt_p = sub.add_parser("rt", help="Run or print realtime processing plan.")
     _add_config_arg(rt_p)

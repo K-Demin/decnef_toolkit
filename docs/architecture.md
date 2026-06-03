@@ -91,6 +91,7 @@ The intended fieldmap/motion logic is:
 
 The reusable realtime core currently starts from a single-volume NIfTI:
 
+- optionally parse `001_000004_000003.dcm` and convert it with `dcm2niix`
 - stage/copy to `func/<run>/raw/vol_XXXXX.nii`
 - motion-correct to `func/<run>/mc/vol_XXXXX_mc.nii`
 - write `motion_rt.1D`, `fd_rt.csv`, optional `dvars_rt.csv`

@@ -29,6 +29,7 @@ decnef check-data --config my_experiment/decnef_config.yml
 decnef inspect --config my_experiment/decnef_config.yml
 decnef preproc --config my_experiment/decnef_config.yml
 decnef prepare-fieldmap --config my_experiment/decnef_config.yml
+decnef convert-dicom --config my_experiment/decnef_config.yml --input incoming/001_000001_000001.dcm
 decnef apply-fieldmap --config my_experiment/decnef_config.yml --input mc/vol_00001.nii --output unwarped/vol_00001.nii
 decnef mc-volume --config my_experiment/decnef_config.yml --input raw/vol_00001.nii --output mc/vol_00001.nii
 decnef process-volume --config my_experiment/decnef_config.yml --run 001 --input raw/vol_00001.nii --volume-idx 1
@@ -36,8 +37,8 @@ decnef rt --config my_experiment/decnef_config.yml
 ```
 
 `preproc` and `rt` currently print the full-session plan. `prepare-fieldmap`,
-`apply-fieldmap`, `mc-volume`, and `process-volume` dry-run by default and run
-their concrete processing block when `--execute` is added.
+`convert-dicom`, `apply-fieldmap`, `mc-volume`, and `process-volume` dry-run by
+default and run their concrete processing block when `--execute` is added.
 
 ## Repository Shape
 

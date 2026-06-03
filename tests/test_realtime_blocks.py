@@ -4,6 +4,7 @@ import numpy as np
 
 from decnef.config.schema import config_from_mapping
 from decnef.decoder import DecoderScorer
+from decnef.io import parse_dicom_name, prepare_realtime_volume_input
 from decnef.realtime import framewise_displacement, realtime_run_paths, robust_z
 
 
@@ -31,6 +32,22 @@ def test_realtime_run_paths_keep_legacy_volume_names() -> None:
     assert paths.mc_volume(7) == paths.run_dir / "mc" / "vol_00007_mc.nii"
     assert paths.unwarped_volume(7) == paths.run_dir / "unwarped" / "vol_00007_mc_uw.nii"
     assert paths.reg_volume(7) == paths.run_dir / "reg" / "vol_00007_reg.nii"
+
+
+def test_parse_dicom_name_and_dry_run_conversion_path(tmp_path: Path) -> None:
+    parsed = parse_dicom_name("001_000004_000003.dcm")
+
+    assert parsed is not None
+    assert parsed.series_id == 1
+    assert parsed.run_id == 4
+    assert parsed.scan == 3
+    prepared = prepare_realtime_volume_input(
+        dicom_path=tmp_path / "001_000004_000003.dcm",
+        raw_dir=tmp_path / "raw",
+        volume_idx=3,
+        dry_run=True,
+    )
+    assert prepared.raw_nii == tmp_path / "raw" / "vol_00003.nii"
 
 
 def test_framewise_displacement_uses_degree_rotations() -> None:
