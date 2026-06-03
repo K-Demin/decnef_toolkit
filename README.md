@@ -33,7 +33,7 @@ decnef convert-dicom --config my_experiment/decnef_config.yml --input incoming/0
 decnef apply-fieldmap --config my_experiment/decnef_config.yml --input mc/vol_00001.nii --output unwarped/vol_00001.nii
 decnef mc-volume --config my_experiment/decnef_config.yml --input raw/vol_00001.nii --output mc/vol_00001.nii
 decnef process-volume --config my_experiment/decnef_config.yml --run 001 --input raw/vol_00001.nii --volume-idx 1
-decnef process-existing --config my_experiment/decnef_config.yml --run 1 --feedback-latest-json feedback/latest.json
+decnef process-existing --config my_experiment/decnef_config.yml --run 1 --reference-scores func/ref/scores.csv --feedback-latest-json feedback/latest.json
 decnef watch --config my_experiment/decnef_config.yml --run 1 --feedback-jsonl feedback/events.jsonl
 decnef rt --config my_experiment/decnef_config.yml
 ```
@@ -90,6 +90,10 @@ The packaged `process-existing` runner can convert and process already-present
 DICOM files for one run in scan order. `watch` wraps the same runner for online
 incoming files. Feedback can be written as JSONL events or a latest-score JSON
 snapshot for a display/behavior process to read.
+
+`--reference-scores` points to a previous `scores.csv` and enables writing
+`scores_z.csv`. When `reg_ready` is available, the package uses ready scores and
+skips the first ready sample, matching the current script policy.
 
 ## Environments
 

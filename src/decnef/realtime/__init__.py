@@ -15,6 +15,7 @@ from .normalization import RTPStyleVoxelNormalizer
 from .paths import RealtimeRunPaths, realtime_run_paths
 from .pipeline import build_realtime_plan, run_realtime
 from .qc import compute_dvars, framewise_displacement, robust_z
+from .reference import load_reference_score_stats
 from .session import (
     DICOMVolume,
     RealtimeSessionResult,
@@ -50,6 +51,7 @@ __all__ = [
     "discover_existing_dicoms",
     "feedback_payload",
     "framewise_displacement",
+    "load_reference_score_stats",
     "motion_correct_volume_to_reference",
     "realtime_run_paths",
     "resolve_ants_unwarp_inputs",

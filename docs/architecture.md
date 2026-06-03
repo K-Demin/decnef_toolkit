@@ -67,6 +67,7 @@ Current concrete adapters:
 - `decnef.realtime.session.RealtimeSessionRunner`
 - `decnef.realtime.watch.RealtimeOnlineRunner`
 - `decnef.realtime.feedback.JsonlFeedbackPublisher`
+- `decnef.realtime.reference.load_reference_score_stats`
 - `decnef.realtime.transforms.apply_analysis_transform`
 - `decnef.realtime.qc.RealtimeQcState`
 

@@ -15,6 +15,7 @@ from decnef.realtime import (
     discover_existing_dicoms,
     feedback_payload,
     framewise_displacement,
+    load_reference_score_stats,
     realtime_run_paths,
     robust_z,
 )
@@ -109,6 +110,31 @@ def test_feedback_payload_and_file_publishers(tmp_path: Path) -> None:
 
     assert json.loads(jsonl.read_text(encoding="utf-8").splitlines()[0])["volume_idx"] == 5
     assert json.loads(latest.read_text(encoding="utf-8"))["score_raw"] == 1.5
+
+
+def test_reference_score_stats_use_reg_ready_and_skip_first_ready(tmp_path: Path) -> None:
+    scores = tmp_path / "scores.csv"
+    scores.write_text(
+        "\n".join(
+            [
+                "volume_idx,timestamp,score_raw,score_original,reg_ready,event_type",
+                "1,0,10,,0,",
+                "2,0,20,,1,",
+                "3,0,30,,1,",
+                "4,0,50,,1,",
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    stats = load_reference_score_stats(scores, run_label="ref")
+
+    assert stats is not None
+    assert stats["run"] == "ref"
+    assert stats["used_reg_ready"] is True
+    assert stats["skipped_first_reg_ready"] is True
+    assert stats["n"] == 2
+    assert np.isclose(stats["mean"], 40.0)
 
 
 def test_online_runner_waits_for_expected_scan(tmp_path: Path) -> None:

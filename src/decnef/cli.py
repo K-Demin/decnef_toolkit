@@ -23,6 +23,7 @@ from decnef.realtime import (
     RealtimeVolumeResult,
     RealtimeVolumeSettings,
     apply_fieldmap_file,
+    load_reference_score_stats,
     motion_correct_volume_to_reference,
     realtime_run_paths,
     run_realtime,
@@ -160,6 +161,13 @@ def cmd_mc_volume(args: argparse.Namespace) -> int:
 
 
 def _volume_settings_from_args(cfg, args: argparse.Namespace) -> RealtimeVolumeSettings:
+    reference_stats = None
+    if getattr(args, "reference_scores", None) is not None:
+        reference_scores = Path(args.reference_scores)
+        reference_stats = load_reference_score_stats(
+            reference_scores,
+            regression_status_csv=reference_scores.parent / "regression_status_rt.csv",
+        )
     return RealtimeVolumeSettings(
         run=args.run,
         analysis_space=args.analysis_space or cfg.preproc.analysis_space,
@@ -167,6 +175,7 @@ def _volume_settings_from_args(cfg, args: argparse.Namespace) -> RealtimeVolumeS
         enable_scoring=not args.no_score,
         enable_original_score=args.enable_original_score,
         decoder_roi_txt=args.decoder_roi_txt or cfg.decoder.roi_txt,
+        reference_score_stats=reference_stats,
         norm_ref_volumes=cfg.realtime.voxel_norm_ref_volumes,
         enable_motion_regression=args.enable_motion_regression
         or cfg.realtime.enable_motion_regression,
@@ -446,6 +455,7 @@ def build_parser() -> argparse.ArgumentParser:
     proc_vol_p.add_argument("--method", choices=["pyhysco", "ants"], default=None)
     proc_vol_p.add_argument("--device", default=None, help="PyTorch device for PyHySCO apply.")
     proc_vol_p.add_argument("--decoder-roi-txt", type=Path, default=None)
+    proc_vol_p.add_argument("--reference-scores", type=Path, default=None)
     proc_vol_p.add_argument("--enable-original-score", action="store_true")
     proc_vol_p.add_argument("--enable-motion-regression", action="store_true")
     proc_vol_p.add_argument("--no-score", action="store_true")
@@ -469,6 +479,7 @@ def build_parser() -> argparse.ArgumentParser:
     existing_p.add_argument("--method", choices=["pyhysco", "ants"], default=None)
     existing_p.add_argument("--device", default=None, help="PyTorch device for PyHySCO apply.")
     existing_p.add_argument("--decoder-roi-txt", type=Path, default=None)
+    existing_p.add_argument("--reference-scores", type=Path, default=None)
     existing_p.add_argument("--enable-original-score", action="store_true")
     existing_p.add_argument("--enable-motion-regression", action="store_true")
     existing_p.add_argument("--no-score", action="store_true")
@@ -492,6 +503,7 @@ def build_parser() -> argparse.ArgumentParser:
     watch_p.add_argument("--method", choices=["pyhysco", "ants"], default=None)
     watch_p.add_argument("--device", default=None, help="PyTorch device for PyHySCO apply.")
     watch_p.add_argument("--decoder-roi-txt", type=Path, default=None)
+    watch_p.add_argument("--reference-scores", type=Path, default=None)
     watch_p.add_argument("--enable-original-score", action="store_true")
     watch_p.add_argument("--enable-motion-regression", action="store_true")
     watch_p.add_argument("--no-score", action="store_true")
