@@ -10,6 +10,7 @@ import numpy as np
 from decnef.config import DecnefConfig
 from decnef.decoder import DecoderScorer
 from decnef.preproc.fieldmap import pyhysco_phase_encoding_direction, pyhysco_polarity
+from decnef.realtime.events import EventSchedule
 from decnef.realtime.fieldmap import apply_fieldmap_file, resolve_pyhysco_fieldmap
 from decnef.realtime.motion import (
     create_motion_corrector,
@@ -55,6 +56,7 @@ class RealtimeVolumeSettings:
     pyhysco_device: str | None = None
     use_preloaded_pyhysco: bool = True
     save_intermediate_unwarped: bool = True
+    event_schedule: EventSchedule | None = None
 
 
 @dataclass(frozen=True)
@@ -72,6 +74,7 @@ class RealtimeVolumeResult:
     reg_ready: bool = False
     score_raw: float | None = None
     score_z: float | None = None
+    event_type: str | None = None
 
 
 class RealtimeVolumeProcessor:
@@ -179,6 +182,7 @@ class RealtimeVolumeProcessor:
             reg_ready=reg_ready,
             score_raw=score_raw,
             score_z=score_z,
+            event_type=self._event_type(volume_idx),
         )
 
     def _ensure_initialized(self) -> None:
@@ -342,6 +346,7 @@ class RealtimeVolumeProcessor:
             else None
         )
         timestamp = time.time()
+        event_type = self._event_type(volume_idx)
         append_score(
             self.paths.scores_file,
             volume_idx,
@@ -349,6 +354,7 @@ class RealtimeVolumeProcessor:
             original_score=original_score,
             reg_ready=reg_ready,
             timestamp=timestamp,
+            event_type=event_type,
         )
         score_z = None
         if self.settings.reference_score_stats is not None:
@@ -362,8 +368,14 @@ class RealtimeVolumeProcessor:
                 score_z,
                 stats,
                 reg_ready=reg_ready,
+                event_type=event_type,
             )
         return score_raw, score_z
+
+    def _event_type(self, volume_idx: int) -> str | None:
+        if self.settings.event_schedule is None:
+            return None
+        return self.settings.event_schedule.event_type_for_volume(volume_idx)
 
     def _score_output_path(self, volume_idx: int) -> Path:
         space = (self.settings.analysis_space or self.cfg.preproc.analysis_space).lower()

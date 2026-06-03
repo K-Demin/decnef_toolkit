@@ -13,6 +13,7 @@ from decnef.realtime import (
     LatestJsonFeedbackPublisher,
     RealtimeOnlineRunner,
     RealtimeVolumeResult,
+    EventSchedule,
     discover_existing_dicoms,
     feedback_payload,
     framewise_displacement,
@@ -82,7 +83,7 @@ def test_discover_existing_dicoms_filters_run_and_sorts_scan(tmp_path: Path) -> 
     ]
 
 
-def _dummy_result(volume_idx: int) -> RealtimeVolumeResult:
+def _dummy_result(volume_idx: int, event_type: str | None = None) -> RealtimeVolumeResult:
     base = Path("/run")
     return RealtimeVolumeResult(
         volume_idx=volume_idx,
@@ -95,15 +96,18 @@ def _dummy_result(volume_idx: int) -> RealtimeVolumeResult:
         fd=0.12,
         reg_ready=True,
         score_raw=1.5,
+        event_type=event_type,
     )
 
 
 def test_feedback_payload_and_file_publishers(tmp_path: Path) -> None:
     result = _dummy_result(5)
     payload = feedback_payload(result)
+    event_payload = feedback_payload(_dummy_result(6, event_type="feedback"))
 
     assert payload["volume_idx"] == 5
     assert payload["score_raw"] == 1.5
+    assert event_payload["event_type"] == "feedback"
     jsonl = tmp_path / "feedback.jsonl"
     latest = tmp_path / "latest.json"
     JsonlFeedbackPublisher(jsonl).publish(result)
@@ -166,6 +170,34 @@ def test_online_runner_waits_for_expected_scan(tmp_path: Path) -> None:
     assert runner.calls == ["001_000004_000001.dcm", "001_000004_000002.dcm"]
 
 
+def test_event_schedule_reads_csv_and_json(tmp_path: Path) -> None:
+    csv_path = tmp_path / "events.csv"
+    csv_path.write_text(
+        "\n".join(
+            [
+                "start_volume,end_volume,event_type,trial",
+                "1,10,baseline,",
+                "11,13,cue,1",
+                "14,18,scans,1",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    json_path = tmp_path / "events.json"
+    json_path.write_text(
+        json.dumps({"events": [{"start_tr": 19, "end_tr": 21, "stage": "feedback"}]}),
+        encoding="utf-8",
+    )
+
+    csv_schedule = EventSchedule.from_path(csv_path)
+    json_schedule = EventSchedule.from_path(json_path)
+
+    assert csv_schedule.event_type_for_volume(2) == "baseline"
+    assert csv_schedule.event_for_volume(12).trial == "1"
+    assert csv_schedule.event_type_for_volume(99) is None
+    assert json_schedule.event_type_for_volume(20) == "feedback"
+
+
 def test_framewise_displacement_uses_degree_rotations() -> None:
     motion = np.array([1.0, 2.0, 3.0, 1.0, 0.0, 0.0])
     fd, delta = framewise_displacement(motion, np.zeros(6), radius_mm=50.0)
@@ -215,6 +247,8 @@ def test_rt_parser_accepts_existing_and_feedback_args() -> None:
             "2",
             "--reference-scores",
             "ref/scores.csv",
+            "--event-schedule",
+            "events.csv",
             "--feedback-latest-json",
             "feedback/latest.json",
         ]
@@ -224,3 +258,4 @@ def test_rt_parser_accepts_existing_and_feedback_args() -> None:
     assert args.run == "4"
     assert args.limit == 2
     assert args.reference_scores == Path("ref/scores.csv")
+    assert args.event_schedule == Path("events.csv")

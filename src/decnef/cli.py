@@ -22,6 +22,7 @@ from decnef.realtime import (
     RealtimeVolumeProcessor,
     RealtimeVolumeResult,
     RealtimeVolumeSettings,
+    EventSchedule,
     apply_fieldmap_file,
     load_reference_score_stats,
     motion_correct_volume_to_reference,
@@ -168,6 +169,12 @@ def _volume_settings_from_args(cfg, args: argparse.Namespace) -> RealtimeVolumeS
             reference_scores,
             regression_status_csv=reference_scores.parent / "regression_status_rt.csv",
         )
+    event_schedule_path = getattr(args, "event_schedule", None) or cfg.realtime.event_schedule
+    event_schedule = (
+        EventSchedule.from_path(event_schedule_path)
+        if event_schedule_path is not None
+        else None
+    )
     return RealtimeVolumeSettings(
         run=args.run,
         analysis_space=args.analysis_space or cfg.preproc.analysis_space,
@@ -188,6 +195,7 @@ def _volume_settings_from_args(cfg, args: argparse.Namespace) -> RealtimeVolumeS
         pyhysco_device=args.device,
         use_preloaded_pyhysco=cfg.realtime.use_preloaded_pyhysco,
         save_intermediate_unwarped=cfg.realtime.save_intermediate_unwarped,
+        event_schedule=event_schedule,
     )
 
 
@@ -228,6 +236,8 @@ def _print_volume_result(result: RealtimeVolumeResult) -> None:
         print(f"score raw: {result.score_raw}")
     if result.score_z is not None:
         print(f"score z:   {result.score_z}")
+    if result.event_type is not None:
+        print(f"event:     {result.event_type}")
 
 
 def _print_session_result(result) -> None:
@@ -476,6 +486,7 @@ def build_parser() -> argparse.ArgumentParser:
     proc_vol_p.add_argument("--device", default=None, help="PyTorch device for PyHySCO apply.")
     proc_vol_p.add_argument("--decoder-roi-txt", type=Path, default=None)
     proc_vol_p.add_argument("--reference-scores", type=Path, default=None)
+    proc_vol_p.add_argument("--event-schedule", type=Path, default=None)
     proc_vol_p.add_argument("--enable-original-score", action="store_true")
     proc_vol_p.add_argument("--enable-motion-regression", action="store_true")
     proc_vol_p.add_argument("--no-score", action="store_true")
@@ -500,6 +511,7 @@ def build_parser() -> argparse.ArgumentParser:
     existing_p.add_argument("--device", default=None, help="PyTorch device for PyHySCO apply.")
     existing_p.add_argument("--decoder-roi-txt", type=Path, default=None)
     existing_p.add_argument("--reference-scores", type=Path, default=None)
+    existing_p.add_argument("--event-schedule", type=Path, default=None)
     existing_p.add_argument("--enable-original-score", action="store_true")
     existing_p.add_argument("--enable-motion-regression", action="store_true")
     existing_p.add_argument("--no-score", action="store_true")
@@ -524,6 +536,7 @@ def build_parser() -> argparse.ArgumentParser:
     watch_p.add_argument("--device", default=None, help="PyTorch device for PyHySCO apply.")
     watch_p.add_argument("--decoder-roi-txt", type=Path, default=None)
     watch_p.add_argument("--reference-scores", type=Path, default=None)
+    watch_p.add_argument("--event-schedule", type=Path, default=None)
     watch_p.add_argument("--enable-original-score", action="store_true")
     watch_p.add_argument("--enable-motion-regression", action="store_true")
     watch_p.add_argument("--no-score", action="store_true")
@@ -564,6 +577,7 @@ def build_parser() -> argparse.ArgumentParser:
     rt_p.add_argument("--device", default=None, help="PyTorch device for PyHySCO apply.")
     rt_p.add_argument("--decoder-roi-txt", type=Path, default=None)
     rt_p.add_argument("--reference-scores", type=Path, default=None)
+    rt_p.add_argument("--event-schedule", type=Path, default=None)
     rt_p.add_argument("--enable-original-score", action="store_true")
     rt_p.add_argument("--enable-motion-regression", action="store_true")
     rt_p.add_argument("--no-score", action="store_true")

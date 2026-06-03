@@ -117,6 +117,7 @@ def append_score_z(
     z_score: float,
     ref_stats: dict,
     reg_ready: bool | None = None,
+    event_type: str | None = None,
 ) -> None:
     append_csv_row(
         csv_path,
@@ -131,6 +132,7 @@ def append_score_z(
             "ref_n",
             "ref_used_reg_ready",
             "reg_ready",
+            "event_type",
         ],
         [
             volume_idx,
@@ -143,6 +145,7 @@ def append_score_z(
             ref_stats["n"],
             int(ref_stats.get("used_reg_ready", False)),
             int(reg_ready) if reg_ready is not None else "",
+            event_type or "",
         ],
     )
 

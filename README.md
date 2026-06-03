@@ -106,6 +106,17 @@ and score. Default output keeps the old-compatible unwarped files under
 `scores_z.csv`. When `reg_ready` is available, the package uses ready scores and
 skips the first ready sample, matching the current script policy.
 
+`--event-schedule` or `realtime.event_schedule` can point to a CSV/JSON schedule
+that labels score rows and feedback payloads by current run state. Minimal CSV:
+
+```csv
+start_volume,end_volume,event_type,trial
+1,10,baseline,
+11,13,cue,1
+14,18,scans,1
+19,21,feedback,1
+```
+
 ## Environments
 
 `environment_rt.yml` is the main Python environment.
@@ -124,4 +135,4 @@ External neuroimaging tools still need to be installed or loaded separately:
 1. Add socket/queue feedback adapters where behavior scripts need them.
 2. Replace remaining script globals with config values.
 3. Broaden tests around real NIfTI fixtures and external-tool dry runs.
-4. Add experiment event metadata so score rows can be labeled by block/trial state.
+4. Add trial-score aggregation helpers for NF-style feedback windows.

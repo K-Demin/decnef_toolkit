@@ -27,6 +27,8 @@ def feedback_payload(result: RealtimeVolumeResult) -> dict[str, object]:
         "fd_censor": int(result.fd_censor),
         "dvars_censor": int(result.dvars_censor),
     }
+    if result.event_type is not None:
+        payload["event_type"] = result.event_type
     if result.score_input_orig_nii is not None:
         payload["score_input_orig_nii"] = str(result.score_input_orig_nii)
     if result.fd is not None:

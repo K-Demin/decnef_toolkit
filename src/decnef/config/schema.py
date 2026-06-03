@@ -56,6 +56,7 @@ class RealtimeConfig:
     skip_first_trs: int = 0
     use_preloaded_pyhysco: bool = True
     save_intermediate_unwarped: bool = True
+    event_schedule: Path | None = None
     pipeline_engine: str = "parallel_ordered"
     voxel_norm_ref_volumes: int = 1
     enable_motion_regression: bool = False
@@ -186,6 +187,7 @@ def config_from_mapping(data: dict[str, Any], *, base_dir: Path | None = None) -
             save_intermediate_unwarped=bool(
                 realtime_data.get("save_intermediate_unwarped", True)
             ),
+            event_schedule=_optional_path(realtime_data.get("event_schedule"), base_dir),
             pipeline_engine=str(realtime_data.get("pipeline_engine", "parallel_ordered")),
             voxel_norm_ref_volumes=int(realtime_data.get("voxel_norm_ref_volumes", 1)),
             enable_motion_regression=bool(
@@ -249,6 +251,7 @@ realtime:
   skip_first_trs: 0
   use_preloaded_pyhysco: true
   save_intermediate_unwarped: true
+  event_schedule:
   pipeline_engine: parallel_ordered
   voxel_norm_ref_volumes: 1
   enable_motion_regression: false

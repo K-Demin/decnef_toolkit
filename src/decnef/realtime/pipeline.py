@@ -70,6 +70,13 @@ def build_realtime_plan(cfg: DecnefConfig) -> list[PipelineStep]:
             outputs=("score_raw", "score_z"),
         ),
         PipelineStep(
+            "Event labeling",
+            "CSV/JSON schedule lookup",
+            "Attach optional baseline/trial/stage labels to score rows.",
+            inputs=("event schedule", "volume index"),
+            outputs=("event_type",),
+        ),
+        PipelineStep(
             "Feedback output",
             "file/socket/queue adapter",
             "Save or send realtime feedback score to the behavioral/display computer.",

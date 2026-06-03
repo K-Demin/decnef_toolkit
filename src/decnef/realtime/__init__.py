@@ -1,4 +1,5 @@
 from .fieldmap import apply_fieldmap_file, resolve_ants_unwarp_inputs, resolve_pyhysco_fieldmap
+from .events import EventSchedule, EventWindow
 from .feedback import (
     CompositeFeedbackPublisher,
     JsonlFeedbackPublisher,
@@ -30,6 +31,8 @@ __all__ = [
     "AnalysisTransformResult",
     "CompositeFeedbackPublisher",
     "DICOMVolume",
+    "EventSchedule",
+    "EventWindow",
     "JsonlFeedbackPublisher",
     "LatestJsonFeedbackPublisher",
     "MotionCorrectionResult",

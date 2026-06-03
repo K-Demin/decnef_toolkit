@@ -25,6 +25,7 @@ realtime:
   skip_first_trs: 0
   use_preloaded_pyhysco: true
   save_intermediate_unwarped: true
+  event_schedule:
   pipeline_engine: parallel_ordered
   voxel_norm_ref_volumes: 1
   enable_motion_regression: false
