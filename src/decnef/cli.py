@@ -36,6 +36,12 @@ from decnef.realtime import (
     write_event_schedule_csv,
     write_trial_scores,
 )
+from decnef.validation import (
+    compare_validation_outputs,
+    format_validation_rows,
+    write_validation_csv,
+    write_validation_json,
+)
 
 
 def _add_config_arg(parser: argparse.ArgumentParser) -> None:
@@ -498,6 +504,32 @@ def cmd_make_event_schedule(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_validate_outputs(args: argparse.Namespace) -> int:
+    extras = []
+    for item in args.extra:
+        if "=" not in item:
+            raise ConfigError("--extra must be LABEL=relative/path")
+        label, relative_path = item.split("=", 1)
+        label = label.strip()
+        relative_path = relative_path.strip()
+        if not label or not relative_path:
+            raise ConfigError("--extra must be LABEL=relative/path")
+        extras.append((label, relative_path))
+    rows = compare_validation_outputs(
+        old_root=args.old_root,
+        new_root=args.new_root,
+        run=args.run,
+        volumes=args.volume,
+        extra=extras,
+    )
+    if args.output_csv is not None:
+        write_validation_csv(args.output_csv, rows)
+    if args.output_json is not None:
+        write_validation_json(args.output_json, rows)
+    print(format_validation_rows(rows))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="decnef", description="DecNef realtime fMRI toolkit")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -764,6 +796,30 @@ def build_parser() -> argparse.ArgumentParser:
     schedule_p.add_argument("--skip-first-trs", type=int, default=0)
     schedule_p.add_argument("--start-volume", type=int, default=1)
     schedule_p.set_defaults(func=cmd_make_event_schedule)
+
+    validate_p = sub.add_parser(
+        "validate-outputs",
+        help="Compare old and new DecNef output folders for validation.",
+    )
+    validate_p.add_argument("--old-root", required=True, type=Path)
+    validate_p.add_argument("--new-root", required=True, type=Path)
+    validate_p.add_argument("--run", default=None, help="Realtime run folder to compare.")
+    validate_p.add_argument(
+        "--volume",
+        action="append",
+        type=int,
+        default=[],
+        help="Realtime volume number to compare; repeat for multiple volumes.",
+    )
+    validate_p.add_argument(
+        "--extra",
+        action="append",
+        default=[],
+        help="Additional comparison as LABEL=relative/path.",
+    )
+    validate_p.add_argument("--output-csv", type=Path, default=None)
+    validate_p.add_argument("--output-json", type=Path, default=None)
+    validate_p.set_defaults(func=cmd_validate_outputs)
 
     return parser
 

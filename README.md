@@ -40,9 +40,10 @@ decnef make-event-schedule --output events.csv --n-trials 20 --baseline-trs 10 -
 decnef trial-scores --scores func/1/scores.csv --event-schedule events.csv --output func/1/trial_scores.csv
 ```
 
-For a more guided setup, see [docs/quickstart.md](docs/quickstart.md). Copy
-`examples/nf_basic`, `examples/basic`, or `examples/resting_state` when starting
-a new experiment.
+For a more guided setup, see [docs/quickstart.md](docs/quickstart.md). For
+old-vs-new testing on existing DICOM sessions, see
+[docs/validation.md](docs/validation.md). Copy `examples/nf_basic`,
+`examples/basic`, or `examples/resting_state` when starting a new experiment.
 
 `preproc` prints the full offline plan by default. With `--execute`, it now runs
 the configured anatomy adapters, offline RTPSpy motion-reference creation, and
